@@ -1,0 +1,19 @@
+{
+  "name": "same-sky",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev && node server.mjs",
+    "serve": "node server.mjs",
+    "test": "node build.mjs && python3 test/smoke.py",
+    "start": "node build.mjs && node server.mjs",
+    "fresh": "node build.mjs && node server.mjs --fresh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}

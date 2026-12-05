@@ -1,0 +1,35 @@
+# Same Sky · show-night checklist
+
+## Start (on the controller laptop, in the `same-sky` folder)
+```bash
+npm i            # once
+npm run fresh    # empty planet for the show; prints the URLs below with this laptop's IP
+```
+Use `npm start` instead if you restart mid-show: it keeps every home already made.
+
+## Which URL on which screen
+| Screen | URL | Notes |
+|---|---|---|
+| Controller laptop (under the wall) | `http://localhost:8780/` | the side panel + world |
+| Big wall projector (8640×2160) | `http://<laptop-ip>:8780/?type=view` | if it is the same laptop on a 2nd display, `http://localhost:8780/?type=view` |
+| Floor LED, river (1600×1600) | `http://<laptop-ip>:8780/?type=river` | |
+| Floor LED, table (1600×1600) | `http://<laptop-ip>:8780/?type=table` | |
+
+Check: `http://<laptop-ip>:8780/health` shows how many homes and screens are connected.
+
+## Each screen
+1. Open the URL in Chrome, press **F11** (Windows) or **Ctrl+Cmd+F** (Mac) for fullscreen. Hide the mouse in a corner.
+2. **Sound on**: click once anywhere on the page (browsers block sound until a click), and turn system volume up.
+3. All computers on the **same Wi-Fi**. If the wall can't open the URL: on the laptop, allow "node" in System Settings → Network → Firewall.
+4. Turn off sleep / screen saver on every computer. Keep the laptop plugged in.
+5. Optional: add `&fps=1` to the wall URL during setup to see fps (remove it for the show).
+
+## If something freezes
+- **One screen frozen**: reload that page (Cmd+R / F5). It reconnects and gets every saved home back.
+- **Nothing syncs**: look at the terminal on the laptop. If the server stopped, run `npm start` again (not `fresh`). Screens reconnect by themselves within a few seconds.
+- **Wall is slow**: it lowers quality by itself. To force lighter quality, add `&q=3` to the wall URL.
+- **Wi-Fi dies**: each screen keeps working on its own; new homes appear on the wall again once Wi-Fi is back (reload the wall if not).
+- **Laptop restarts**: `cd same-sky && npm start`. Homes are saved in `data/homes.json`.
+
+## Backup link
+Netlify (static): works as a one-computer demo, **no syncing between computers**. Use only if the laptop server is impossible.
