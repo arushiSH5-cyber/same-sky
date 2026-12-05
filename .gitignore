@@ -5,3 +5,4 @@ test/shots/
 relay/.wrangler/
 .DS_Store
 __pycache__/
+dist/

@@ -31,5 +31,6 @@ Check: `http://<laptop-ip>:8780/health` shows how many homes and screens are con
 - **Wi-Fi dies**: each screen keeps working on its own; new homes appear on the wall again once Wi-Fi is back (reload the wall if not).
 - **Laptop restarts**: `cd same-sky && npm start`. Homes are saved in `data/homes.json`.
 
-## Backup link
-Netlify (static): works as a one-computer demo, **no syncing between computers**. Use only if the laptop server is impossible.
+## Backup link (online)
+The GitHub Pages link syncs between computers through the Cloudflare relay (needs internet). Same screen URLs: nothing, `?type=view`, `?type=river`, `?type=table`.
+Add `&room=show2` (any new name) to every screen for a fresh, empty planet. All screens must use the same room.
