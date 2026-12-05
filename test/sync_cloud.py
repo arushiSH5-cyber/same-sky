@@ -1,6 +1,6 @@
 # Online-link sync test: the page on a static host (GitHub Pages, or a local copy) + the Cloudflare relay.
 # Wall and controller in two SEPARATE browsers, a fresh room each run so the show room is untouched.
-#   python3 test/sync_cloud.py https://arushish5-cyber.github.io/same-sky/ https://same-sky-relay.<you>.workers.dev
+#   python3 test/sync_cloud.py <page url> <relay url>
 import asyncio, sys, time, json, urllib.request, os
 from playwright.async_api import async_playwright
 PAGE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8790/'
