@@ -8,12 +8,14 @@
     "serve": "node server.mjs",
     "test": "node build.mjs && python3 test/smoke.py",
     "start": "node build.mjs && node server.mjs",
-    "fresh": "node build.mjs && node server.mjs --fresh"
+    "fresh": "node build.mjs && node server.mjs --fresh",
+    "deploy:web": "node deploy-web.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.2"
   },
   "dependencies": {
+    "qrcode-generator": "^1.4.4",
     "ws": "^8.23.1"
   }
 }

@@ -5,6 +5,8 @@
 //   node server.mjs --fresh   start with an empty planet (moves the old file to data/homes-<time>.json)
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { cardPage } from './relay/card-page.mjs';
 import { join, extname, normalize } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +15,7 @@ import { WebSocketServer } from 'ws';
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const DIST = join(ROOT, 'dist'), DATA = process.env.SAMESKY_DATA || join(ROOT, 'data'), FILE = join(DATA, 'homes.json');
 const PORT = Number(process.env.PORT) || 8780;
-mkdirSync(DATA, { recursive: true });
+mkdirSync(DATA, { recursive: true }); const CARDS = join(DATA, 'cards'); mkdirSync(CARDS, { recursive: true });
 if (process.argv.includes('--fresh') && existsSync(FILE)) renameSync(FILE, join(DATA, `homes-${Date.now()}.json`));
 
 let homes = [];
@@ -22,16 +24,30 @@ if (!Array.isArray(homes)) homes = [];
 let saveT = null;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { writeFileSync(FILE + '.tmp', JSON.stringify(homes, null, 1)); renameSync(FILE + '.tmp', FILE); } catch (e) { console.error('save failed', e.message); } }, 150); };
 
+const lanIp = () => Object.values(networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address || 'localhost';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/homes.json') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(homes)); }
   if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok · ${homes.length} homes · ${wss.clients.size} screens`); }
+  // take-home postcards (used when there is no online relay): phones on the same Wi-Fi open http://<laptop-ip>:PORT/c/<id>
+  if (url.pathname === '/card' && req.method === 'POST') {
+    const parts = []; let n = 0;
+    req.on('data', d => { n += d.length; if (n < 1800000) parts.push(d); });
+    req.on('end', () => { const buf = Buffer.concat(parts); if (n > 1800000 || buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8) { res.writeHead(400); return res.end('not a postcard'); }
+      const id = [...randomBytes(9)].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); writeFileSync(join(CARDS, id + '.jpg'), buf);
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id })); });
+    return;
+  }
+  const cm = url.pathname.match(/^\/c\/([a-z0-9]{6,20})(\.jpg)?$/);
+  if (cm) { const f = join(CARDS, cm[1] + '.jpg'); if (!existsSync(f)) { res.writeHead(404); return res.end('This postcard is not here.'); }
+    if (cm[2]) { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(readFileSync(f)); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(cardPage(cm[1])); }
   let p = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
   const f = normalize(join(DIST, p));
   if (!f.startsWith(DIST) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404); return res.end('not found'); }
   let body = readFileSync(f);
-  if (extname(f) === '.html') body = body.toString().replace('<head>', '<head><script>window.SAMESKY_RELAY=1</script>');
+  if (extname(f) === '.html') body = body.toString().replace('<head>', `<head><script>window.SAMESKY_RELAY=1;window.SAMESKY_LAN=${JSON.stringify(`http://${lanIp()}:${PORT}`)}</script>`);
   res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
   res.end(body);
 });

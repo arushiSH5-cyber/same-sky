@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import qrcode from 'qrcode-generator';
 import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
@@ -1480,15 +1481,28 @@ function walkCamera(dt) {
 }
 /* the big wall shows the walker as a tiny glowing figure on the globe, no zoom */
 function wallWalkers() {
-  let m = null, hideT = 0;
+  // the visitor's walker, seen on the wall: position updates arrive ~4 times a second (over the internet, unevenly),
+  // so the figure glides toward the latest one every frame instead of jumping
+  let m = null, hideT = 0, tp = null, th = null, lastMsg = 0, last = performance.now(); const cp = V3(), ch = V3(), _t = V3();
   bus.on(msg => {
     if (msg.type !== 'walk') return; clearTimeout(hideT);
-    if (!msg.p) { if (m) m.removeFromParent(); m = null; return; }
-    if (!m) { m = makeWalker(338, null); m.scale.setScalar(2.2); }
+    if (!msg.p) { if (m) m.removeFromParent(); m = null; tp = null; return; }
+    const p = V3().fromArray(msg.p).normalize(), h = V3().fromArray(msg.h);
+    if (!m) { m = makeWalker(338, null); m.scale.setScalar(2.2); cp.copy(p); ch.copy(h); }
     if (m.parent !== planetG) planetG.add(m);
-    const p = V3().fromArray(msg.p), h = V3().fromArray(msg.h); orientOnSphere(m, p, h); animWalker(m, S.t, true);
-    hideT = setTimeout(() => { if (m) m.removeFromParent(); m = null; }, 6000);
+    if (tp && tp.angleTo(p) > .5) { cp.copy(p); ch.copy(h); }   // a big jump (new walk): no sliding across the planet
+    tp = p; th = h; lastMsg = performance.now();
+    hideT = setTimeout(() => { if (m) m.removeFromParent(); m = null; tp = null; }, 6000);
   });
+  (function glide(now) {
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (m && tp) {
+      const k = 1 - Math.exp(-dt * 7); cp.lerp(tp, k).normalize(); ch.lerp(th, k);
+      ch.sub(_t.copy(cp).multiplyScalar(cp.dot(ch))); if (ch.lengthSq() > 1e-8) ch.normalize();
+      orientOnSphere(m, cp, ch); animWalker(m, S.t, cp.angleTo(tp) > .002 || now - lastMsg < 400);
+    }
+    requestAnimationFrame(glide);
+  })(performance.now());
 }
 
 /* =========================== LIFE: people, festival crowds, ponds, mottos =========================== */
@@ -1787,7 +1801,7 @@ function startStation() {
         <button class="ex" data-x="card">${doodle('postcard', 46)}<b>Postcard</b><span>take it home</span></button></div>`;
       $('#walkgo').onclick = () => openWalk(); $('#lookgo').onclick = () => openLook();
       $$('.ex').forEach(b => b.onclick = () => ({ tour: () => openTour(null), fest: openFest, river: openRiver, sky: sameSky, card: openCard })[b.dataset.x]());
-      foot.innerHTML = `<button class="b red" id="nx">Next person →</button>`; $('#nx').onclick = reset4; if (F4.match) showMatch(); return;
+      foot.innerHTML = `<button class="b ghost" id="tk4">Postcard to take home</button><button class="b red" id="nx">Next person →</button>`; $('#nx').onclick = reset4; $('#tk4').onclick = openCard; if (F4.match) showMatch(); return;
     }
   }
   function showMatch() { const m = F4.match; if (!m || !$('#match4')) return; $('#match4').innerHTML = `<div class="match"><small>A string of lights found a kindred home</small><q>${esc(m.q)}</q><em>— ${esc(m.from || contName(m.d))}</em></div>`; }
@@ -1889,9 +1903,9 @@ function startStation() {
   }
   function openCard() {
     const ex = $('#explore'), inn = $('#exin'); ex.className = 'on card';
-    inn.innerHTML = `<div class="exhead"><h3>Your postcard</h3></div><div id="cardbox"><canvas id="pc4" width="1200" height="800"></canvas><div class="cardbtns"><button class="b ghost" id="sv4">Save postcard ↓</button></div></div>`;
+    inn.innerHTML = `<div class="exhead"><h3>Your postcard</h3></div><div id="cardbox"><canvas id="pc4" width="1200" height="800"></canvas><div id="take4" class="wait"><div class="qr"></div><div class="tx"><b>Take it home</b><span>Getting your postcard ready…</span></div></div><div class="cardbtns"><button class="b ghost" id="sv4">Save postcard ↓</button></div></div>`;
     $('#sv4').onclick = () => { const a = document.createElement('a'); a.download = 'same-sky-postcard.png'; a.href = $('#pc4').toDataURL('image/png'); a.click(); };
-    drawCard4();
+    drawCard4().then(() => takeHome($('#pc4'), (S.you && S.you.gid) || F4.id || ''));
   }
   async function drawCard4() {
     const cv = $('#pc4'); if (!cv) return; const g = cv.getContext('2d'), W = 1200, H = 800, h = S.you || {};
@@ -1936,6 +1950,31 @@ function startStation() {
   }
   render();
 }
+/* ---------- take your postcard home: the controller uploads the postcard and shows a QR square for the visitor's phone ---------- */
+// where phones can fetch it: the online relay when there is one (phones are on the internet), else the laptop server's Wi-Fi address
+const CARD_BASES = (() => { const out = []; try { const c = window.SAMESKY_CLOUD; if (c === 'same-origin') out.push(location.origin); else if (c) out.push(c.replace(/^ws/, 'http').replace(/\/bus(\?.*)?$/, ''));
+  if (window.SAMESKY_LAN) out.push(window.SAMESKY_LAN); else if (window.SAMESKY_RELAY) out.push(location.origin); } catch (_) {} return out; })();
+let lastCard = { key: '', url: '' };
+async function takeHome(cv, cardKey) {
+  const box = $('#take4'); if (!box || !cv) return; const msg = t => { const s2 = box.querySelector('.tx span'); if (s2) s2.textContent = t; };
+  if (!CARD_BASES.length) { box.classList.add('off'); msg('Use “Save postcard” to keep a copy.'); return; }
+  try {
+    const key = cardKey || 'k' + Date.now();
+    let url = lastCard.key === key ? lastCard.url : '';
+    if (!url) {
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .88));
+      for (const base of CARD_BASES) {   // online first; the laptop's own Wi-Fi address if the internet is down
+        try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+          const res = await fetch(base + '/card', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, signal: ctl.signal }); clearTimeout(to);
+          if (res.ok) { url = base + '/c/' + (await res.json()).id; break; } } catch (_) {}
+      }
+      if (!url) throw new Error('no postcard host reachable'); lastCard = { key, url };
+    }
+    if (!$('#take4')) return;
+    const q = qrcode(0, 'M'); q.addData(url); q.make(); box.querySelector('.qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    box.dataset.url = url; box.classList.remove('wait'); msg('Point your phone camera at the square. Your postcard opens on your phone to keep.');
+  } catch (e) { console.warn(e); box.classList.add('off'); msg('Couldn’t reach the internet. Use “Save postcard” instead.'); }
+}
 /* ---------- bus: BroadcastChannel + postMessage relay + storage (same computer) + WebSocket relay (two computers, via server.mjs) ---------- */
 const bus = (() => {
   const hs = [], seen = new Set(), seenQ = []; let bc = null, ws = null, wsTry = 0, out = [], early = [];
@@ -1949,7 +1988,7 @@ const bus = (() => {
   // which relay: ?relay=<ws url> (or ?relay=off) > the laptop's server.mjs (it marks the page) > the cloud relay baked in at build time (GitHub Pages link)
   const RELAY = (() => { try { const qs = new URLSearchParams(location.search), q = qs.get('relay'); if (q === 'off') return null; if (q) return q;
     if (window.SAMESKY_RELAY && /^https?:$/.test(location.protocol)) return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/bus';
-    if (window.SAMESKY_CLOUD && /^https?:$/.test(location.protocol)) return window.SAMESKY_CLOUD + '?room=' + encodeURIComponent((qs.get('room') || 'show').replace(/[^a-z0-9-]/gi, '') || 'show'); } catch (_) {} return null; })();
+    if (window.SAMESKY_CLOUD && /^https?:$/.test(location.protocol)) return (window.SAMESKY_CLOUD === 'same-origin' ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/bus' : window.SAMESKY_CLOUD) + '?room=' + encodeURIComponent((qs.get('room') || 'show').replace(/[^a-z0-9-]/gi, '') || 'show'); } catch (_) {} return null; })();
   const wsSend = m => { try { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } } catch (_) {} return false; };
   function connect() {
     if (!RELAY) return; try { ws = new WebSocket(RELAY); } catch (_) { return retry(); }
