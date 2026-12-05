@@ -31,6 +31,12 @@ Check: `http://<laptop-ip>:8780/health` shows how many homes and screens are con
 - **Wi-Fi dies**: each screen keeps working on its own; new homes appear on the wall again once Wi-Fi is back (reload the wall if not).
 - **Laptop restarts**: `cd same-sky && npm start`. Homes are saved in `data/homes.json`.
 
+## Take-home postcard
+At the end each visitor gets a postcard with its own QR code; every card gets a new one. Pointing a phone camera at it opens that postcard on the phone.
+- With internet, the card is stored on the online relay, so any phone can open it.
+- Without internet, it is stored on the laptop (`data/cards/` folder), and the phone must be on the **same Wi-Fi** as the laptop.
+- If neither works, the screen says so: use **Save postcard** instead.
+
 ## Backup link (online)
-The GitHub Pages link syncs between computers through the Cloudflare relay (needs internet). Same screen URLs: nothing, `?type=view`, `?type=river`, `?type=table`.
+The online version (Cloudflare Pages; the link is in your private notes, not in this repo) syncs between computers through the relay (needs internet). Same screen URLs: nothing, `?type=view`, `?type=river`, `?type=table`.
 Add `&room=show2` (any new name) to every screen for a fresh, empty planet. All screens must use the same room.
