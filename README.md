@@ -7,8 +7,8 @@ and leaves a kind word for the world. Their home lands on the globe with a beam 
 else's homes, walk the roads to the festivals, and look up at the same constellations.
 Different homes. Same sky.
 
-- **Live:** https://arushish5-cyber.github.io/same-sky/ (controller) · `?type=view` big wall · `?type=river` / `?type=table` floor screens
+- **Screens:** no parameter = controller · `?type=view` big wall · `?type=river` / `?type=table` floor screens
 - **At the venue:** `npm i && npm run fresh` runs the show server on the laptop (no internet needed). See [VENUE.md](VENUE.md).
-- **Online sync:** the GitHub Pages link syncs between computers through a small Cloudflare relay ([relay/](relay/)). `?room=<name>` starts a separate, empty planet.
+- **Online sync:** the GitHub Pages link syncs between computers through a small Cloudflare relay ([relay/](relay/)); its address is set at build time and isn't stored here. `?room=<name>` starts a separate, empty planet.
 
 Built with three.js. One self-contained `dist/index.html`; no paid APIs; the AI never writes the words on screen.

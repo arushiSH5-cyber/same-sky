@@ -1,10 +1,8 @@
+# The Worker only hosts the Durable Object (no public workers.dev address).
 name = "same-sky-relay"
 main = "worker.mjs"
 compatibility_date = "2025-11-01"
-
-[vars]
-# pages allowed to connect (the GitHub Pages site and local testing)
-ALLOWED_ORIGINS = "https://arushish5-cyber.github.io,http://localhost:8790,http://127.0.0.1:8790"
+workers_dev = false
 
 [[durable_objects.bindings]]
 name = "ROOM"
