@@ -643,14 +643,16 @@ let mbT = null, mbLast = -1;
 const SFX = {}; let musicSrc = null;
 function sfxLoad() { const all = window.SAMESKY_SFX || {}; for (const k in all) { if (SFX[k] !== undefined) continue; SFX[k] = null; const b = Uint8Array.from(atob(all[k]), c => c.charCodeAt(0)).buffer; AC.decodeAudioData(b).then(d => { SFX[k] = d; if (k === 'music') startMusic(); }).catch(() => {}); } }
 function sfx(k, vol = .8) { if (!soundOn || !AC || !SFX[k]) return false; const s = AC.createBufferSource(); s.buffer = SFX[k]; const g = AC.createGain(); g.gain.value = vol; s.connect(g); g.connect(AC.destination); s.start(); return true; }
-function startMusic() { if (musicSrc || !SFX.music || !soundOn) return; musicSrc = AC.createBufferSource(); musicSrc.buffer = SFX.music; musicSrc.loop = true; const g = AC.createGain(); g.gain.value = IS_STATION ? .35 : .55; musicSrc.connect(g); g.connect(master); musicSrc.start(); }
+function startMusic() { if (musicSrc || !SFX.music || !soundOn) return; musicSrc = AC.createBufferSource(); musicSrc.buffer = SFX.music; musicSrc.loop = true; const g = AC.createGain(); g.gain.value = IS_STATION ? .7 : 1; musicSrc.connect(g); g.connect(master); musicSrc.start(); }
 function musicBox() { if (window.SAMESKY_SFX && window.SAMESKY_SFX.music) return; if (mbT) return; const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
   mbT = setInterval(() => { if (!soundOn || !AC || Math.random() < .3) return; let i; do { i = Math.floor(Math.random() * scale.length); } while (i === mbLast); mbLast = i;
     const t = AC.currentTime, o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o2.type = 'sine'; o.frequency.value = scale[i]; o2.frequency.value = scale[i] * 2.01;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + 2.6); o.connect(g); o2.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t + 2.7); o2.stop(t + 2.7); }, 1100); }
 // the first touch, click or key on any screen starts the music (browsers only allow sound after one)
-['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (!soundOn && !/[?&]sound=0/.test(location.search)) setSound(true); }, { once: true, capture: true }));
-function setSound(on) { soundOn = on; if (on) { audioInit(); AC.resume(); sfxLoad(); startMusic(); musicBox(); master.gain.setTargetAtTime(.55, AC.currentTime, .5); } else if (master) master.gain.setTargetAtTime(0, AC.currentTime, .3); const sb = $('#bSound'); if (sb) sb.textContent = '♪ Sound: ' + (on ? 'on' : 'off'); }
+let soundUser = false; // set when someone switches sound off themselves
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => { if (/[?&]sound=0/.test(location.search) || soundUser) return; if (!soundOn) setSound(true); else if (AC && AC.state !== 'running') { AC.resume(); startMusic(); } }, { capture: true, passive: true }));
+window.__snd = () => ({ on: soundOn, state: AC && AC.state, music: !!musicSrc, sfx: Object.keys(SFX).filter(k => SFX[k]) });
+function setSound(on) { soundOn = on; if (on) { audioInit(); AC.resume(); sfxLoad(); startMusic(); musicBox(); master.gain.setTargetAtTime(.8, AC.currentTime, .5); } else if (master) master.gain.setTargetAtTime(0, AC.currentTime, .3); const sb = $('#bSound'); if (sb) sb.textContent = '♪ Sound: ' + (on ? 'on' : 'off'); }
 function chime(hue) { if (!soundOn || !AC) return; const base = [523.25, 587.33, 659.25, 783.99, 880][Math.floor(((hue % 360) + 360) % 360 / 72) % 5]; const t = AC.currentTime;[1, 1.5, 2, 3].forEach((m, i) => { const o = AC.createOscillator(); o.frequency.value = base * m; const g = AC.createGain(); g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.12 / (i + 1), t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .09 + 2.8); o.connect(g); g.connect(AC.destination); o.start(t + i * .09); o.stop(t + 3.2); }); }
 function whoosh() { if (!soundOn || !AC) return; const t = AC.currentTime, n = AC.createBufferSource(); const b = AC.createBuffer(1, AC.sampleRate * 1.6, AC.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + 1.4); const g = AC.createGain(); g.gain.value = .25; n.connect(f); f.connect(g); g.connect(AC.destination); n.start(); }
 function tick() { if (!soundOn || !AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1200; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .08); o.connect(g); g.connect(AC.destination); o.start(); o.stop(t + .1); }
@@ -983,7 +985,7 @@ async function finale() {
   await sleep(7500); if (!alive()) return; $('#credits').classList.remove('on'); S.finale = false; S.zoom = 1; S.spinVel = .045;
 }
 $('#bFinale').onclick = () => { if (!soundOn) setSound(true); setVersion('planet'); finale(); };
-$('#bSound').onclick = () => setSound(!soundOn);
+$('#bSound').onclick = () => { soundUser = soundOn; setSound(!soundOn); };
 $('#bFull').onclick = () => { (wall.requestFullscreen || wall.webkitRequestFullscreen).call(wall); };
 
 /* ============ worlds: transitions, auto-change, crowd vote ============ */
