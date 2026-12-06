@@ -124,5 +124,6 @@ Browser tests in [test/](test/) run on Playwright:
 
 ## Built with
 
+Sound effects and music loop made with ElevenLabs (bundled in [vendor/sounds/](vendor/sounds/), no key needed at show time).
 three.js, esbuild, Node + ws for the show server, Cloudflare Pages + Durable Objects for online sync, qrcode-generator.
 Fonts: Gloock, Atkinson Hyperlegible, Nanum Pen Script (all open licence, bundled in [vendor/](vendor/)).

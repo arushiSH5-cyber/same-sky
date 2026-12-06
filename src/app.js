@@ -638,7 +638,19 @@ function renderCount() { const lit = S.homes.filter(h => h.human && h.lit > .5).
 /* ============ audio ============ */
 let AC = null, master = null, soundOn = false;
 function audioInit() { if (AC) return; AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0; master.connect(AC.destination); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(master);[130.81, 196, 246.94, 329.63, 392].forEach((f, i) => { const o = AC.createOscillator(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = f; const g = AC.createGain(); g.gain.value = .03; const l = AC.createOscillator(); l.frequency.value = .05 + i * .025; const lg = AC.createGain(); lg.gain.value = .022; l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(lp); o.start(); l.start(); }); }
-function setSound(on) { soundOn = on; if (on) { audioInit(); AC.resume(); master.gain.setTargetAtTime(.55, AC.currentTime, .5); } else if (master) master.gain.setTargetAtTime(0, AC.currentTime, .3); $('#bSound').textContent = '♪ Sound: ' + (on ? 'on' : 'off'); }
+// music box: soft notes from a five-note scale over the drone, never two the same in a row
+let mbT = null, mbLast = -1;
+const SFX = {}; let musicSrc = null;
+function sfxLoad() { const all = window.SAMESKY_SFX || {}; for (const k in all) { if (SFX[k] !== undefined) continue; SFX[k] = null; const b = Uint8Array.from(atob(all[k]), c => c.charCodeAt(0)).buffer; AC.decodeAudioData(b).then(d => { SFX[k] = d; if (k === 'music') startMusic(); }).catch(() => {}); } }
+function sfx(k, vol = .8) { if (!soundOn || !AC || !SFX[k]) return false; const s = AC.createBufferSource(); s.buffer = SFX[k]; const g = AC.createGain(); g.gain.value = vol; s.connect(g); g.connect(AC.destination); s.start(); return true; }
+function startMusic() { if (musicSrc || !SFX.music || !soundOn) return; musicSrc = AC.createBufferSource(); musicSrc.buffer = SFX.music; musicSrc.loop = true; const g = AC.createGain(); g.gain.value = IS_STATION ? .35 : .55; musicSrc.connect(g); g.connect(master); musicSrc.start(); }
+function musicBox() { if (window.SAMESKY_SFX && window.SAMESKY_SFX.music) return; if (mbT) return; const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+  mbT = setInterval(() => { if (!soundOn || !AC || Math.random() < .3) return; let i; do { i = Math.floor(Math.random() * scale.length); } while (i === mbLast); mbLast = i;
+    const t = AC.currentTime, o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o2.type = 'sine'; o.frequency.value = scale[i]; o2.frequency.value = scale[i] * 2.01;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + 2.6); o.connect(g); o2.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t + 2.7); o2.stop(t + 2.7); }, 1100); }
+// the first touch, click or key on any screen starts the music (browsers only allow sound after one)
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (!soundOn && !/[?&]sound=0/.test(location.search)) setSound(true); }, { once: true, capture: true }));
+function setSound(on) { soundOn = on; if (on) { audioInit(); AC.resume(); sfxLoad(); startMusic(); musicBox(); master.gain.setTargetAtTime(.55, AC.currentTime, .5); } else if (master) master.gain.setTargetAtTime(0, AC.currentTime, .3); const sb = $('#bSound'); if (sb) sb.textContent = '♪ Sound: ' + (on ? 'on' : 'off'); }
 function chime(hue) { if (!soundOn || !AC) return; const base = [523.25, 587.33, 659.25, 783.99, 880][Math.floor(((hue % 360) + 360) % 360 / 72) % 5]; const t = AC.currentTime;[1, 1.5, 2, 3].forEach((m, i) => { const o = AC.createOscillator(); o.frequency.value = base * m; const g = AC.createGain(); g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.12 / (i + 1), t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .09 + 2.8); o.connect(g); g.connect(AC.destination); o.start(t + i * .09); o.stop(t + 3.2); }); }
 function whoosh() { if (!soundOn || !AC) return; const t = AC.currentTime, n = AC.createBufferSource(); const b = AC.createBuffer(1, AC.sampleRate * 1.6, AC.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + 1.4); const g = AC.createGain(); g.gain.value = .25; n.connect(f); f.connect(g); g.connect(AC.destination); n.start(); }
 function tick() { if (!soundOn || !AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1200; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .08); o.connect(g); g.connect(AC.destination); o.start(); o.stop(t + .1); }
@@ -838,7 +850,7 @@ function ignite(h) {
 }
 function connect(h) {
   let best = null, bs = -1; for (const o of S.homes) { if (o === h || !o.human || o.lit < .5) continue; let s = 0; for (const t of h.topics) if (o.topics.has(t)) s += 2; if (o.mood === h.mood) s += 1; if (o.d !== h.d) s += 1; s += Math.random() * .3; if (s > bs) { bs = s; best = o; } }
-  if (!best) return; F.link = best; addLink(h, best); if (IS_STATION && h === S.you) focusOn(h); else focusPairOn(h, best); chime(best.hue + 40);
+  if (!best) return; F.link = best; addLink(h, best); sfx('connect'); if (IS_STATION && h === S.you) focusOn(h); else focusPairOn(h, best); chime(best.hue + 40);
   caption(`<small>✦ Two homes, connected</small><div class="pair"><div><q>${esc(h.q)}</q><em>— ${esc(h.from)}</em></div><div class="knot">✦</div><div><q>${esc(best.q)}</q><em>— ${esc(best.from)}</em></div></div>`, 8000, true);
   $('#conn').innerHTML = `<small>Someone here carries something like yours</small><q>${esc(best.q)}</q><em>— their ${esc(best.from.replace(/^my /i, ''))}, ${distWord[best.d]}</em>`; $('#conn').classList.add('on');
   $('#together').classList.add('on'); $('#getcard').disabled = false;
@@ -1272,7 +1284,7 @@ let lastArrival = performance.now();
 function arriveOn(o) {
   const h = homeFrom(o, false); if (!h) return; h.finalizing = true; focusOn(h); lastArrival = performance.now();
   S.homes.forEach(x => { if (x !== h && x.beaconM) x.beaconM.forEach(m => m.visible = false); });
-  setTimeout(() => { h.litTarget = 1; chime(h.hue); burst(heroWorld(h), h.hue, 200, 5); S.words += h.words; showTag(h, 6000); caption(`<small>${o.demo ? 'demo · ' : ''}A new home just lit up · ${esc(contName(o.cont))}</small><q>${esc(h.q)}</q><em>— ${esc(sName(h.style))} with ${esc(lName(h.light).toLowerCase())}</em>`, 7000); }, 1800);
+  setTimeout(() => { h.litTarget = 1; sfx('arrive') || chime(h.hue); burst(heroWorld(h), h.hue, 200, 5); S.words += h.words; showTag(h, 6000); caption(`<small>${o.demo ? 'demo · ' : ''}A new home just lit up · ${esc(contName(o.cont))}</small><q>${esc(h.q)}</q><em>— ${esc(sName(h.style))} with ${esc(lName(h.light).toLowerCase())}</em>`, 7000); }, 1800);
   setTimeout(() => { if (S.homes.includes(h)) connect(h); }, 6200);
   setTimeout(() => { if (S.focus === h || S.focusPair) idle(); }, 15000);
   setTimeout(() => { (h.beaconM || []).forEach(o => o.visible = false); }, 30000);
@@ -1833,7 +1845,7 @@ function startStation() {
     Object.assign(h, { q: text, from: homeIn(F4.cont), words: wordsOf(text).length, topics: topicsOf(text), mood: guessMood(text), human: !looksAI(text), placed: true }); focusOn(h); whoosh();
     setTimeout(() => { S.plane = { h, t0: S.t, dur: 2.4, start: camera.position.clone().add(V3(4, -3, -3)) }; planeMesh.visible = true; }, 250);
     F4.id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); h.gid = F4.id;
-    if (h.human) bus.send({ type: 'add', o: { id: F4.id, cont: F4.cont, style: F4.style, light: F4.light, dish: F4.dish, pet: F4.pet, hue: F4.hue, q: text, t: Date.now() } });
+    sfx('sent'); if (h.human) bus.send({ type: 'add', o: { id: F4.id, cont: F4.cont, style: F4.style, light: F4.light, dish: F4.dish, pet: F4.pet, hue: F4.hue, q: text, t: Date.now() } });
     F4.prevLink = F.link; F4.match = null; go4(5);
     const lp = setInterval(() => { if (F4.step !== 5) return clearInterval(lp); const h2 = $('.lit h2'); if (h2 && S.you && S.you.lit > .3) { h2.textContent = 'Your home is lit ✦'; clearInterval(lp); } }, 500);
     const mp = setInterval(() => { if (F4.step !== 5) return clearInterval(mp); if (F.link && F.link !== F4.prevLink) { F4.match = F.link; showMatch(); clearInterval(mp); } }, 600);
@@ -2077,11 +2089,11 @@ function startFloor(kind) {
   const seenF = new Set(loadAdded().map(o => o.id));
   if (kind === 'table' || kind === 'pool1') { const T = mountTable(box);
     bus.on(m => { if (m.type === 'dish') T.add(m.dish);
-      if (m.type === 'add' && m.o && m.o.dish && !seenF.has(m.o.id)) { seenF.add(m.o.id); T.add(m.o.dish); window.__floorGot = (window.__floorGot || 0) + 1; }
+      if (m.type === 'add' && m.o && m.o.dish && !seenF.has(m.o.id)) { seenF.add(m.o.id); T.add(m.o.dish); sfx('plate') || chime(m.o.hue || 40); window.__floorGot = (window.__floorGot || 0) + 1; }
       if (m.type === 'sync') m.homes.forEach(o => { if (o && o.dish && !seenF.has(o.id)) { seenF.add(o.id); T.add(o.dish); } }); }); }
   else { const Rv = mountRiver(box);
     bus.on(m => { if (m.type === 'lantern' && !seenF.has('L' + m.id)) { seenF.add('L' + m.id); if (!seenF.has(m.id)) Rv.add({ q: m.q, hue: m.hue }, true); }
-      if (m.type === 'add' && m.o && m.o.q && !seenF.has(m.o.id)) { seenF.add(m.o.id); seenF.add('L' + m.o.id); Rv.add({ q: m.o.q, hue: m.o.hue }, true); window.__floorGot = (window.__floorGot || 0) + 1; }
+      if (m.type === 'add' && m.o && m.o.q && !seenF.has(m.o.id)) { seenF.add(m.o.id); seenF.add('L' + m.o.id); Rv.add({ q: m.o.q, hue: m.o.hue }, true); sfx('lantern') || chime(m.o.hue || 200); window.__floorGot = (window.__floorGot || 0) + 1; }
       if (m.type === 'sync') m.homes.slice(-14).forEach(o => { if (o && o.q && !seenF.has(o.id)) { seenF.add(o.id); Rv.add({ q: o.q, hue: o.hue }); } }); }); }
 }
 
@@ -2117,3 +2129,6 @@ function youScreen() {   // test hook: where your house is on screen (centre and
   return { cx: +((a.x + b.x) / 2).toFixed(2), cy: +((a.y + b.y) / 2).toFixed(2), hPct: Math.round(hp * 100), dist: +camera.position.distanceTo(g).toFixed(1), viewW: Math.round(r.width), viewH: Math.round(r.height) };
 }
 window.E2 = { PERF, setQuality, ROAD, WK, edgeDirs, youScreen, get LIFE() { return LIFE; }, get slotsAll() { return allSlots(); } };
+
+// every button tap on the kiosk makes a soft sound
+addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,.b,[role=button],.opt,.chip'); if (b && !b.disabled) sfx('tap', .6); }, true);
