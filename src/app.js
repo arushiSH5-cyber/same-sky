@@ -2151,6 +2151,58 @@ function mountPark(el) {
   requestAnimationFrame(frame);
   return { add: o => add(o, true) };
 }
+function mountGarden(el) {
+  // Light Garden: one glowing 3D crystal for every visitor, in their colour. It grows in with a chime and its kind word,
+  // crystals ring and pulse softly, and touching the pool rings the nearest one.
+  el.innerHTML = '<canvas class="rivc" style="touch-action:none"></canvas><div class="lgt" style="position:absolute;left:0;right:0;top:3.2vmin;text-align:center;font:700 2.1vmin \'Atkinson Hyperlegible\',sans-serif;letter-spacing:.2em;color:rgba(220,240,255,.7);pointer-events:none">LIGHT GARDEN  ·  ONE CRYSTAL FOR EVERY VISITOR</div><div class="lgw" style="position:absolute;inset:0;pointer-events:none"></div>';
+  const cv = el.querySelector('canvas'), wl = el.querySelector('.lgw');
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio, 1.5)); R.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#050816'); sc.fog = new THREE.Fog('#050816', 18, 42);
+  const cam = new THREE.PerspectiveCamera(42, 1, .1, 100);
+  sc.add(new THREE.HemisphereLight('#8fb0ff', '#10202a', .7)); const dl = new THREE.DirectionalLight('#ffe6c0', .9); dl.position.set(4, 10, 6); sc.add(dl);
+  const gtex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; })();
+  const gt = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), gr = x.createRadialGradient(256, 256, 0, 256, 256, 256); gr.addColorStop(0, '#1f4a5a'); gr.addColorStop(.45, '#142a44'); gr.addColorStop(.8, '#0b1226'); gr.addColorStop(1, '#050816'); x.fillStyle = gr; x.fillRect(0, 0, 512, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshBasicMaterial({ map: gt, fog: false })); ground.rotation.x = -Math.PI / 2; sc.add(ground);
+  const rr = mulberry32(21);
+  { const n = 900, pos = new Float32Array(n * 3), col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = rr() * 6.283, r = Math.sqrt(rr()) * 16; pos.set([Math.cos(a) * r, .03, Math.sin(a) * r], i * 3); const c = new THREE.Color().setHSL(.45 + rr() * .2, .7, .35 + rr() * .2); col.set([c.r, c.g, c.b], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); sc.add(new THREE.Points(g, new THREE.PointsMaterial({ size: .22, vertexColors: true, map: gtex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); }
+  const flies = (() => { const n = 70, pos = new Float32Array(n * 3), base = []; for (let i = 0; i < n; i++) { const b = [(rr() - .5) * 22, .4 + rr() * 3, (rr() - .5) * 22, rr() * 6]; base.push(b); pos.set(b.slice(0, 3), i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .4, color: '#fff2a0', map: gtex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); sc.add(m); return { g, base }; })();
+  // the heart of the garden: a tall pale crystal everyone's light gathers around
+  const heart = new THREE.Group(); sc.add(heart);
+  { const m = new THREE.MeshStandardMaterial({ color: '#dff4ff', emissive: '#9fd8ff', emissiveIntensity: .9, roughness: .15, metalness: .1, flatShading: true, transparent: true, opacity: .92 });
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), m); c.scale.set(.55, 1.9, .55); c.position.y = 1.9; heart.add(c);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, color: '#9fd8ff', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(6); s.position.y = 1.6; heart.add(s); }
+  const C = []; let n = 0;
+  const spot = i => { const a = (i + 3) * 2.39996, r = 1.25 * Math.sqrt(i + 3); return [Math.cos(a) * r, Math.sin(a) * r]; };
+  const add = (o, fresh) => { const hue = o.hue == null ? (n * 47) % 360 : o.hue, [x, z] = spot(n++), col = new THREE.Color().setHSL(hue / 360, .9, .58);
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); sc.add(grp);
+    const m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .55, roughness: .2, metalness: .05, flatShading: true, transparent: true, opacity: .93 });
+    const k = 3 + ((rr() * 3) | 0); for (let j = 0; j < k; j++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), m); const h = .5 + rr() * .9 - j * .08; c.scale.set(.18 + rr() * .08, h, .18 + rr() * .08); c.position.set((rr() - .5) * .45 * (j ? 1 : 0), h * .85, (rr() - .5) * .45 * (j ? 1 : 0)); c.rotation.set((rr() - .5) * (j ? .7 : .1), rr() * 3, (rr() - .5) * (j ? .7 : .1)); grp.add(c); }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, color: col, transparent: true, opacity: .55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(2.6); glow.position.y = .5; grp.add(glow);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.35, .5, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; grp.add(ring);
+    const c = { grp, m, glow, ring, hue, born: fresh ? 0 : 99, pulse: fresh ? 1 : 0, q: o.q || '', fresh, rt: 9 };
+    if (fresh && c.q) { const d = document.createElement('div'); d.textContent = '“' + (c.q.length > 40 ? c.q.slice(0, 38) + '…' : c.q) + '”'; d.style.cssText = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:4.2vmin "Nanum Pen Script",cursive;color:#fff6e4;text-shadow:0 0 1.2vmin rgba(0,0,0,.9),0 0 3vmin ' + col.getStyle() + ';transition:opacity 1.5s'; wl.appendChild(d); c.lab = d; }
+    C.push(c); if (C.length > 48) { const old = C.shift(); sc.remove(old.grp); old.lab && old.lab.remove(); } };
+  const past = loadAdded().filter(o => o.q).slice(-24); past.forEach(o => add(o)); for (let i = past.length; i < 14; i++) add({ hue: [20, 44, 168, 214, 276, 338][i % 6] });
+  const ringOne = c => { c.pulse = 1; chime(c.hue); };
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), v = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); let best = null, bd = 9; C.forEach(c => { const p = c.grp.position.clone().setY(.6).project(cam); const d = Math.hypot(p.x - v.x, p.y - v.y); if (d < bd) { bd = d; best = c; } }); if (best && bd < .25) ringOne(best); });
+  let Wd = 0, Ht = 0, last = performance.now(), nextRing = 3, camR = 12;
+  const frame = now => { if (!el.isConnected) return; const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+    const r = el.getBoundingClientRect(); if (r.width !== Wd || r.height !== Ht) { Wd = r.width; Ht = r.height; R.setSize(Wd, Ht, false); cam.aspect = Wd / Ht; cam.updateProjectionMatrix(); }
+    const far = C.reduce((m, c) => Math.max(m, c.grp.position.length()), 4); camR += ((far + 3.5) * 1.35 - camR) * dt * .5;
+    const a = t * .05; cam.position.set(Math.cos(a) * camR * .8, camR * .72, Math.sin(a) * camR * .8); cam.lookAt(0, .2, 0);
+    heart.rotation.y = t * .3; heart.children[0].material.emissiveIntensity = .8 + .25 * Math.sin(t * 1.3);
+    nextRing -= dt; if (nextRing < 0 && C.length) { nextRing = 2.5 + Math.random() * 2.5; const c = C[(Math.random() * C.length) | 0]; c.pulse = Math.max(c.pulse, .8); }
+    C.forEach(c => { c.born += dt; const g = Math.min(1, c.born / 2.4), e = g < 1 ? 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2) : 1; c.grp.scale.setScalar(Math.max(.001, e) * (c.fresh && c.born < 12 ? 1.4 : 1));
+      c.pulse = Math.max(0, c.pulse - dt * .6); c.m.emissiveIntensity = .5 + c.pulse * 1.6 + .08 * Math.sin(t * 2 + c.hue); c.glow.material.opacity = .45 + c.pulse * .5; c.ring.material.opacity = c.pulse * .8; c.ring.scale.setScalar(1 + (1 - c.pulse) * 3);
+      c.grp.rotation.y += dt * .08;
+      if (c.lab) { c.rt -= dt; const p = c.grp.position.clone().setY(2.6).project(cam); c.lab.style.left = Math.min(80, Math.max(20, (p.x + 1) / 2 * 100)) + '%'; c.lab.style.top = ((1 - p.y) / 2 * 100) + '%'; if (c.rt < 0) { c.lab.style.opacity = 0; if (c.rt < -2) { c.lab.remove(); c.lab = null; } } } });
+    const fp = flies.g.attributes.position; flies.base.forEach((b, i) => fp.setXYZ(i, b[0] + Math.sin(t * .4 + b[3]) * .8, b[1] + Math.sin(t * .9 + b[3] * 2) * .4, b[2] + Math.cos(t * .35 + b[3]) * .8)); fp.needsUpdate = true;
+    R.render(sc, cam); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+  return { add: o => { add(o, true); setTimeout(() => ringOne(C[C.length - 1]), 400); }, quiet: o => add(o, false) };
+}
 function mountRiver(el) {
   // Lantern River: a festival night over a river. Sky lanterns rise from the far bank, river lanterns drift by,
   // and every kind word rides on its own lantern. A new word launches as a big sky lantern from the near bank.
@@ -2236,10 +2288,10 @@ function startFloor(kind) {
   const box = $('#floorbox');
   // every new home brings its food to the table and its kind word to the river; a floor that joins late gets the saved ones
   const seenF = new Set(loadAdded().map(o => o.id));
-  if (kind === 'table' || kind === 'pool1') { const T = mountPark(box);   // the second pool: every visitor's pet joins the park
+  if (kind === 'table' || kind === 'pool1') { const T = mountGarden(box);   // the second pool: every visitor's crystal grows in the Light Garden
     bus.on(m => {
-      if (m.type === 'add' && m.o && m.o.pet && !seenF.has(m.o.id)) { seenF.add(m.o.id); T.add(m.o); sfx('connect') || chime(m.o.hue || 40); window.__floorGot = (window.__floorGot || 0) + 1; }
-      if (m.type === 'sync') m.homes.forEach(o => { if (o && o.pet && !seenF.has(o.id)) { seenF.add(o.id); T.add(o); } }); }); }
+      if (m.type === 'add' && m.o && !seenF.has(m.o.id)) { seenF.add(m.o.id); T.add(m.o); sfx('connect', .6); window.__floorGot = (window.__floorGot || 0) + 1; }
+      if (m.type === 'sync') m.homes.forEach(o => { if (o && o.id && !seenF.has(o.id)) { seenF.add(o.id); T.quiet(o); } }); }); }
   else { const Rv = mountRiver(box);
     bus.on(m => { if (m.type === 'draft') Rv.draft(m.d); if (m.type === 'lantern' && !seenF.has('L' + m.id)) { seenF.add('L' + m.id); if (!seenF.has(m.id)) Rv.add({ q: m.q, hue: m.hue }, true); }
       if (m.type === 'add' && m.o && m.o.q && !seenF.has(m.o.id)) { seenF.add(m.o.id); seenF.add('L' + m.o.id); Rv.add({ q: m.o.q, hue: m.o.hue }, true); sfx('lantern') || chime(m.o.hue || 200); window.__floorGot = (window.__floorGot || 0) + 1; }

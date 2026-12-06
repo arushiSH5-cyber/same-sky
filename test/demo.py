@@ -44,7 +44,7 @@ async def main():
         r_riv = (await riv.evaluate("window.__floorGot||0")) >= 1
         r_tbl = (await tbl.evaluate("window.__floorGot||0")) >= 1
         print('2. new home on the wall:', 'PASS' if r_wall else 'FAIL'); print('3. kind word on the river floor:', 'PASS' if r_riv else 'FAIL')
-        print('4. pet joins the Pet Park floor:', 'PASS' if r_tbl else 'FAIL')
+        print('4. crystal grows in the Light Garden floor:', 'PASS' if r_tbl else 'FAIL')
         ok &= r_wall and r_riv and r_tbl
         for pg in (wall, riv, tbl): await pg.screenshot(path=f'test/shots/demo_{names[id(pg)]}.png')
         await st.wait_for_timeout(3000); await st.click('#tk4')
