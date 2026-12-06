@@ -2042,7 +2042,8 @@ bus.on(m => { if (m.type === 'sync') { const a = loadAdded(), ids = new Set(a.ma
 function mountTable(el) {
   el.innerHTML = `<div class="tbl"><div class="center"><div><small>everyone’s</small><div class="h2">Dinner Table</div><div class="h"></div></div></div></div>`;
   const T = el.querySelector('.tbl'); let n = 0;
-  const add = (dish, fresh) => { const ring = n < 18 ? [.41, 18, 0] : [.29, 12, .26], k = n < 18 ? n : (n - 18) % 12; const a = k / ring[1] * Math.PI * 2 + ring[2]; const p = document.createElement('div'); p.className = 'plate' + (fresh ? ' new' : ''); p.style.left = (50 + Math.cos(a) * ring[0] * 100) + '%'; p.style.top = (50 + Math.sin(a) * ring[0] * 100) + '%'; p.innerHTML = doodle(dish, '72%'); T.appendChild(p); el._cnt && el._cnt(); n = (n + 1) % 30; if (n === 0) T.querySelectorAll('.plate').forEach((x, i) => i < 15 && x.remove()); };
+  const add = (dish, fresh) => { const art = doodle(dish, '72%'); if (!art || !/<(path|circle|rect|ellipse|polygon)/.test(art)) return;   // never a blank plate
+    const ring = n < 18 ? [.41, 18, 0] : [.29, 12, .26], k = n < 18 ? n : (n - 18) % 12; const a = k / ring[1] * Math.PI * 2 + ring[2]; const p = document.createElement('div'); p.className = 'plate' + (fresh ? ' new' : ''); p.style.left = (50 + Math.cos(a) * ring[0] * 100) + '%'; p.style.top = (50 + Math.sin(a) * ring[0] * 100) + '%'; p.innerHTML = art; T.appendChild(p); el._cnt && el._cnt(); n = (n + 1) % 30; if (n === 0) T.querySelectorAll('.plate').forEach((x, i) => i < 15 && x.remove()); };
   const past = loadAdded().filter(o => o.dish); const fill = past.map(o => o.dish).concat(['curry', 'noodles', 'taco', 'cake', 'dumplings', 'tea', 'flatbread', 'mango', 'soup', 'riceball', 'cookie', 'rice', 'tea', 'dumplings', 'curry', 'cake', 'rice', 'mango', 'noodles', 'flatbread', 'soup', 'cookie', 'taco', 'riceball', 'dumplings', 'tea']).slice(0, 26); fill.forEach(d => add(d));
   const cnt = () => { const h = el.querySelector('.h'); if (h) h.textContent = `${T.querySelectorAll('.plate').length} dishes`; }; cnt(); el._cnt = cnt;
   return { add: d => add(d, true) };
@@ -2051,7 +2052,10 @@ function mountRiver(el) {
   el.innerHTML = '<canvas class="rivc"></canvas>'; const cv = el.querySelector('canvas'), g = cv.getContext('2d'); let Wd = 0, Ht = 0, S2 = 1;
   const size = () => { const r = el.getBoundingClientRect(); Wd = cv.width = Math.max(2, r.width * Math.min(devicePixelRatio, 1.5)); Ht = cv.height = Math.max(2, r.height * Math.min(devicePixelRatio, 1.5)); S2 = Math.min(Wd, Ht) / 1000; }; size(); addEventListener('resize', size);
   const rr = mulberry32(9), pads = Array.from({ length: 18 }, () => ({ x: rr(), y: rr(), s: .6 + rr() * .8, a: rr() * 6, f: rr() < .45 }));
-  const L = []; const add = (o, fresh) => { L.push({ o, x: fresh ? .12 : rr(), y: fresh ? .5 : .15 + rr() * .7, ph: rr() * 6, sp: .006 + rr() * .006, c: `hsl(${o.hue},90%,66%)`, t: fresh ? 0 : 99, fresh }); if (L.length > 40) L.shift(); };
+  // new words each get their own lane and queue in from the left, so words that arrive together never pile up
+  const LANES = [.5, .27, .73, .38, .62, .18, .84]; let lane = 0;
+  const L = []; const add = (o, fresh) => { const q = fresh ? L.filter(l => l.fresh && l.x < .4).length : 0;
+    L.push({ o, x: fresh ? .12 - q * .3 : rr(), y: fresh ? LANES[lane++ % LANES.length] : .15 + rr() * .7, ph: rr() * 6, sp: .006 + rr() * .006, c: `hsl(${o.hue},90%,66%)`, t: fresh ? 0 : 99, fresh }); if (L.length > 40) L.shift(); };
   loadAdded().slice(-12).forEach(o => add(o)); DEMO.slice(0, 8).forEach(([q], i) => add({ q, hue: [20, 44, 168, 214, 276, 338][i % 6] }));
   let last = performance.now();
   const frame = now => { if (!el.isConnected) return; const dt = Math.min(.05, (now - last) / 1000); last = now; const tm = now / 1000;
