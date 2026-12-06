@@ -2152,29 +2152,80 @@ function mountPark(el) {
   return { add: o => add(o, true) };
 }
 function mountRiver(el) {
+  // Lantern River: a festival night over a river. Sky lanterns rise from the far bank, river lanterns drift by,
+  // and every kind word rides on its own lantern. A new word launches as a big sky lantern from the near bank.
   el.innerHTML = '<canvas class="rivc"></canvas>'; const cv = el.querySelector('canvas'), g = cv.getContext('2d'); let Wd = 0, Ht = 0, S2 = 1;
-  const size = () => { const r = el.getBoundingClientRect(); Wd = cv.width = Math.max(2, r.width * Math.min(devicePixelRatio, 1.5)); Ht = cv.height = Math.max(2, r.height * Math.min(devicePixelRatio, 1.5)); S2 = Math.min(Wd, Ht) / 1000; }; size(); addEventListener('resize', size);
-  const rr = mulberry32(9), pads = Array.from({ length: 18 }, () => ({ x: rr(), y: rr(), s: .6 + rr() * .8, a: rr() * 6, f: rr() < .45 }));
-  // new words each get their own lane and queue in from the left, so words that arrive together never pile up
-  let DR = null; const LANES = [.14, .86, .32, .68, .23, .77, .41, .59, .5, .95, .05]; let lane = 0;
-  const L = []; const add = (o, fresh) => { if (!o.q || (!fresh && L.some(l => l.o.q === o.q))) return; const q = fresh ? L.filter(l => l.fresh && l.x < .4).length : 0;
-    L.push({ o, x: fresh ? (DR ? .5 : .12 - q * .3) : (L.length * .37) % 1, y: fresh && DR ? .5 : LANES[lane++ % LANES.length], ph: rr() * 6, sp: .006 + rr() * .006, c: `hsl(${o.hue},90%,66%)`, t: fresh ? 0 : 99, fresh }); if (L.length > 11) L.splice(Math.max(0, L.findIndex(l => !l.fresh)), 1); if (fresh) DR = null; };
-  loadAdded().slice(-8).forEach(o => add(o)); DEMO.slice(0, Math.max(3, 9 - loadAdded().slice(-8).length)).forEach(([q], i) => add({ q, hue: [20, 44, 168, 214, 276, 338][i % 6] }));
+  const BG = document.createElement('canvas'), bg = BG.getContext('2d'), rr = mulberry32(9), HZ = .5;
+  const stars = Array.from({ length: 220 }, () => ({ x: rr(), y: rr() * HZ * .92, s: rr(), p: rr() * 6 }));
+  const city = []; for (let x = 0; x < 1.02;) { const w = .012 + rr() * .04; city.push({ x, w, h: .01 + rr() * .045, lit: rr() }); x += w; }
+  const bankLights = Array.from({ length: 46 }, () => ({ x: rr(), c: rr() < .7 ? [255, 196, 110] : [255, 150, 90], p: rr() * 6 }));
+  const X = v => v * Wd, Y = v => v * Ht;
+  function paintBG() {
+    BG.width = Wd; BG.height = Ht; const b = bg;
+    const sk = b.createLinearGradient(0, 0, 0, Y(HZ)); sk.addColorStop(0, '#05071a'); sk.addColorStop(.55, '#141235'); sk.addColorStop(.85, '#3a2240'); sk.addColorStop(1, '#6a3a3a'); b.fillStyle = sk; b.fillRect(0, 0, Wd, Y(HZ) + 2);
+    const hg = b.createRadialGradient(X(.62), Y(HZ), 0, X(.62), Y(HZ), X(.7)); hg.addColorStop(0, 'rgba(255,170,90,.45)'); hg.addColorStop(1, 'rgba(255,170,90,0)'); b.fillStyle = hg; b.fillRect(0, 0, Wd, Y(HZ) + 2);
+    const rv = b.createLinearGradient(0, Y(HZ), 0, Ht); rv.addColorStop(0, '#2a1830'); rv.addColorStop(.25, '#140d22'); rv.addColorStop(1, '#05040c'); b.fillStyle = rv; b.fillRect(0, Y(HZ), Wd, Ht);
+    // far city on the bank, with one golden temple-like spire glowing
+    b.fillStyle = '#0d0918'; city.forEach(c => { b.fillRect(X(c.x), Y(HZ - c.h), X(c.w) + 1, Y(c.h) + 1); });
+    city.forEach(c => { if (c.lit > .45) { b.fillStyle = 'rgba(255,205,120,.75)'; for (let k = 0; k < 3; k++) b.fillRect(X(c.x + c.w * (.2 + k * .25)), Y(HZ - c.h * (.3 + .25 * ((k + c.lit * 3) % 2))), 2.2 * S2, 2.2 * S2); } });
+    const sp = (cx, sz) => { const gl = b.createRadialGradient(X(cx), Y(HZ - .05 * sz), 0, X(cx), Y(HZ - .05 * sz), X(.12 * sz)); gl.addColorStop(0, 'rgba(255,200,90,.55)'); gl.addColorStop(1, 'rgba(255,200,90,0)'); b.fillStyle = gl; b.fillRect(X(cx - .15 * sz), Y(HZ - .2 * sz), X(.3 * sz), Y(.2 * sz));
+      b.fillStyle = '#e9b24a'; b.beginPath(); b.moveTo(X(cx), Y(HZ - .16 * sz)); b.lineTo(X(cx + .022 * sz), Y(HZ - .04 * sz)); b.lineTo(X(cx + .045 * sz), Y(HZ)); b.lineTo(X(cx - .045 * sz), Y(HZ)); b.lineTo(X(cx - .022 * sz), Y(HZ - .04 * sz)); b.closePath(); b.fill();
+      b.fillStyle = '#ffd98a'; b.beginPath(); b.moveTo(X(cx), Y(HZ - .16 * sz)); b.lineTo(X(cx + .006 * sz), Y(HZ - .05 * sz)); b.lineTo(X(cx - .006 * sz), Y(HZ - .05 * sz)); b.closePath(); b.fill(); };
+    sp(.8, 1); sp(.72, .55); sp(.88, .5);
+    // blossom branch with hanging lanterns, top left
+    b.strokeStyle = '#2a1712'; b.lineCap = 'round'; b.lineWidth = 9 * S2; b.beginPath(); b.moveTo(-10, Y(.05)); b.quadraticCurveTo(X(.18), Y(.02), X(.34), Y(.1)); b.stroke(); b.lineWidth = 5 * S2; b.beginPath(); b.moveTo(X(.12), Y(.04)); b.quadraticCurveTo(X(.17), Y(.12), X(.24), Y(.15)); b.stroke();
+    for (let k = 0; k < 90; k++) { const t = rr(), x = t * .36, y = .02 + Math.sin(t * 3) * .05 + rr() * .07; b.fillStyle = ['#ff5f8f', '#ff8fb0', '#e8467a', '#ffc0d4'][(rr() * 4) | 0]; b.globalAlpha = .85; b.beginPath(); b.arc(X(x), Y(y), (4 + rr() * 6) * S2, 0, 7); b.fill(); } b.globalAlpha = 1;
+  }
+  const hang = [[.09, .2, 1], [.2, .17, .8], [.3, .22, .7]];
+  const size = () => { const r = el.getBoundingClientRect(); Wd = cv.width = Math.max(2, r.width * Math.min(devicePixelRatio, 1.5)); Ht = cv.height = Math.max(2, r.height * Math.min(devicePixelRatio, 1.5)); S2 = Math.min(Wd, Ht) / 1000; paintBG(); }; size(); addEventListener('resize', size);
+  const SL = Array.from({ length: 110 }, () => ({ x: rr(), y: rr() * HZ, d: Math.pow(rr(), 1.8), sp: .006 + rr() * .01, ph: rr() * 6 }));
+  const boats = Array.from({ length: 3 }, (_, i) => ({ x: rr(), y: .6 + i * .12, sp: .004 + rr() * .004, dir: i % 2 ? -1 : 1 }));
+  const skyLantern = (x, y, s, a, tm, ph) => { const fl = .85 + .15 * Math.sin(tm * 9 + ph);
+    const gl = g.createRadialGradient(x, y, 0, x, y, s * 2.6); gl.addColorStop(0, `rgba(255,180,80,${.5 * a * fl})`); gl.addColorStop(1, 'rgba(255,180,80,0)'); g.fillStyle = gl; g.fillRect(x - s * 2.6, y - s * 2.6, s * 5.2, s * 5.2);
+    const bd = g.createLinearGradient(x, y - s, x, y + s); bd.addColorStop(0, `rgba(255,170,70,${a})`); bd.addColorStop(1, `rgba(255,236,170,${a})`); g.fillStyle = bd;
+    g.beginPath(); g.moveTo(x - s * .55, y - s * .9); g.lineTo(x + s * .55, y - s * .9); g.quadraticCurveTo(x + s * .75, y, x + s * .5, y + s * .9); g.lineTo(x - s * .5, y + s * .9); g.quadraticCurveTo(x - s * .75, y, x - s * .55, y - s * .9); g.fill();
+    g.fillStyle = `rgba(255,250,220,${a * fl})`; g.beginPath(); g.ellipse(x, y + s * .75, s * .28, s * .12, 0, 0, 7); g.fill(); };
   const short = q => (q || '').length > 38 ? q.slice(0, 36) + '…' : (q || '');
+  const word = (q, x, y, px, a = 1, clamp = true) => { g.textAlign = 'center'; g.font = `${px * S2}px "Nanum Pen Script"`; const t = '“' + short(q) + '”'; const tw = g.measureText(t).width / 2 + 10 * S2; if (clamp) x = Math.min(Wd - tw, Math.max(tw, x)); g.globalAlpha = a; g.lineWidth = px * .16 * S2; g.strokeStyle = 'rgba(10,6,20,.85)'; g.strokeText(t, x, y); g.fillStyle = '#fff3dc'; g.fillText(t, x, y); g.globalAlpha = 1; };
+  // river lanterns, each with a kind word, drifting along their own lane
+  const LANES = [.6, .71, .82, .93]; let lane = 0, DR = null;
+  const L = [], FL = [];
+  const add = (o, fresh) => { if (!o.q || L.some(l => l.o.q === o.q && !fresh)) return;
+    if (fresh) { FL.push({ o, x: .3 + rr() * .4, t: 0, ph: rr() * 6 }); DR = null; }
+    const ln = lane++ % LANES.length; L.push({ o, x: fresh ? -.25 : ((L.length >> 2) * .55 + ln * .17) % 1.1, y: LANES[ln], sp: .008 + rr() * .006, ph: rr() * 6, hue: o.hue == null ? 40 : o.hue, delay: fresh ? 14 : 0 });
+    if (L.length > 8) L.splice(0, 1); };
+  loadAdded().slice(-7).forEach(o => add(o)); DEMO.slice(0, Math.max(3, 9 - L.length)).forEach(([q], i) => add({ q, hue: [20, 44, 168, 214, 276, 338][i % 6] }));
   let last = performance.now();
   const frame = now => { if (!el.isConnected) return; const dt = Math.min(.05, (now - last) / 1000); last = now; const tm = now / 1000;
-    const gr = g.createRadialGradient(Wd / 2, Ht / 2, 0, Wd / 2, Ht / 2, Math.max(Wd, Ht) * .75); gr.addColorStop(0, '#1d2f62'); gr.addColorStop(1, '#0a1430'); g.fillStyle = gr; g.fillRect(0, 0, Wd, Ht);
-    pads.forEach(p => { const x = p.x * Wd, y = p.y * Ht, s = 34 * p.s * S2; g.save(); g.translate(x, y); g.rotate(p.a); g.fillStyle = '#2f6a4e'; g.beginPath(); g.arc(0, 0, s, .25, 6.23); g.lineTo(0, 0); g.fill(); if (p.f) { for (let k = 0; k < 7; k++) { g.rotate(.9); g.fillStyle = k % 2 ? '#f6a6c4' : '#ffd0e0'; g.beginPath(); g.ellipse(0, -s * .32, s * .16, s * .36, 0, 0, 7); g.fill(); } } g.restore(); });
-    L.forEach(l => { l.t += dt; l.x += l.sp * dt * (l.fresh && l.t < 6 ? 8 : 4); if (l.x > 1.1) { l.x = -.1; l.fresh = false; } const x = l.x * Wd, y = (l.y + Math.sin(tm * .4 + l.ph) * .015) * Ht, s = (l.fresh ? 1.7 : 1) * 24 * S2;
-      const gl = g.createRadialGradient(x, y, 0, x, y, s * 3.2); gl.addColorStop(0, 'rgba(255,200,120,.45)'); gl.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = gl; g.fillRect(x - s * 4, y - s * 4, s * 8, s * 8);
-      g.fillStyle = '#fff1d6'; g.beginPath(); g.roundRect(x - s * .7, y - s * .8, s * 1.4, s * 1.5, s * .25); g.fill(); g.fillStyle = l.c; g.globalAlpha = .85; g.beginPath(); g.roundRect(x - s * .55, y - s * .62, s * 1.1, s * 1.15, s * .2); g.fill(); g.globalAlpha = 1;
-      g.textAlign = 'center'; g.font = `${(l.fresh ? 50 : 34) * S2}px "Nanum Pen Script"`; g.lineWidth = 6 * S2; g.strokeStyle = 'rgba(8,16,40,.75)'; g.strokeText('“' + short(l.o.q) + '”', x, y + s * 2); g.fillStyle = l.fresh ? '#fff6e4' : DR ? 'rgba(255,240,215,.35)' : 'rgba(255,240,215,.9)'; g.fillText('“' + short(l.o.q) + '”', x, y + s * 2); });
-    // someone is writing a word at the kiosk right now: it appears letter by letter on a lantern in the middle
-    if (DR && DR.text) { const x = Wd / 2, y = Ht * .5 + Math.sin(tm) * 6 * S2, s = 46 * S2; const gl = g.createRadialGradient(x, y, 0, x, y, s * 4); gl.addColorStop(0, 'rgba(255,210,130,.55)'); gl.addColorStop(1, 'rgba(255,210,130,0)'); g.fillStyle = gl; g.fillRect(x - s * 5, y - s * 5, s * 10, s * 10);
-      g.fillStyle = '#fff1d6'; g.beginPath(); g.roundRect(x - s * .7, y - s * .8, s * 1.4, s * 1.5, s * .25); g.fill(); g.fillStyle = `hsl(${DR.hue || 40},90%,66%)`; g.globalAlpha = .6 + .3 * Math.sin(tm * 3); g.beginPath(); g.roundRect(x - s * .55, y - s * .62, s * 1.1, s * 1.15, s * .2); g.fill(); g.globalAlpha = 1;
-      g.font = `${64 * S2}px "Nanum Pen Script"`; g.lineWidth = 8 * S2; g.strokeStyle = 'rgba(8,16,40,.8)'; g.strokeText('“' + short(DR.text) + '”', x, y + s * 2.1); g.fillStyle = '#fff6e4'; g.fillText('“' + short(DR.text) + '”', x, y + s * 2.1);
-      g.font = `${22 * S2}px "Atkinson Hyperlegible"`; g.fillStyle = 'rgba(255,230,190,.8)'; g.fillText('someone is writing a kind word…', x, y - s * 1.5); }
-    g.textAlign = 'center'; g.font = `700 ${20 * S2}px "Atkinson Hyperlegible"`; g.fillStyle = 'rgba(220,235,255,.55)'; g.fillText('LANTERN RIVER  ·  EVERY KIND WORD LEFT TONIGHT', Wd / 2, 46 * S2);
+    g.drawImage(BG, 0, 0);
+    stars.forEach(s => { g.fillStyle = `rgba(255,245,225,${(.3 + .7 * s.s) * (.6 + .4 * Math.sin(tm * 1.5 + s.p))})`; g.fillRect(X(s.x), Y(s.y), (1 + s.s * 1.6) * S2, (1 + s.s * 1.6) * S2); });
+    // far-bank lights and their long shimmering reflections
+    bankLights.forEach(b => { const x = X(b.x), y0 = Y(HZ + .004); g.fillStyle = `rgb(${b.c})`; g.beginPath(); g.arc(x, y0, 2.4 * S2, 0, 7); g.fill();
+      for (let k = 0; k < 14; k++) { const yy = HZ + .01 + k * .016, w = (6 + k * 1.6) * S2 * (.6 + .4 * Math.sin(tm * 2.2 + k * 1.3 + b.p)); g.fillStyle = `rgba(${b.c},${.32 * (1 - k / 14)})`; g.fillRect(x - w / 2, Y(yy), w, 2.2 * S2); } });
+    // sky lanterns rising, far ones small and dim, near ones big and warm
+    SL.sort((a, b) => a.d - b.d).forEach(l => { l.y -= l.sp * (.4 + l.d) * dt * 3; if (l.y < -.05) { l.y = HZ - .01; l.x = rr(); }
+      const x = X(l.x + Math.sin(tm * .3 + l.ph) * .01), y = Y(l.y), s = (3 + l.d * 16) * S2, a = Math.min(1, (HZ - l.y) * 6) * (.55 + .45 * l.d); skyLantern(x, y, s, a, tm, l.ph); });
+    // hanging lanterns under the blossom branch
+    hang.forEach(([hx, hy, k], i) => { const x = X(hx) + Math.sin(tm * .8 + i) * 4 * S2, y = Y(hy); g.strokeStyle = 'rgba(60,30,20,.9)'; g.lineWidth = 2 * S2; g.beginPath(); g.moveTo(x, y - 60 * S2 * k); g.lineTo(x, y - 26 * S2 * k); g.stroke(); skyLantern(x, y, 26 * S2 * k, 1, tm, i); g.fillStyle = 'rgba(200,40,40,.9)'; g.fillRect(x - 3 * S2, y + 22 * S2 * k, 6 * S2, 26 * S2 * k); });
+    // long boats with candles
+    boats.forEach(b => { b.x += b.sp * b.dir * dt; if (b.x > 1.15) b.x = -.15; if (b.x < -.15) b.x = 1.15; const x = X(b.x), y = Y(b.y), w = 70 * S2;
+      g.fillStyle = '#0a0610'; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y + 14 * S2, x + w, y - 6 * S2); g.lineTo(x + w * .85, y + 4 * S2); g.quadraticCurveTo(x, y + 18 * S2, x - w * .9, y + 6 * S2); g.fill();
+      for (let k = -2; k <= 2; k++) { const cx = x + k * 22 * S2, cy = y - 2 * S2, gl = g.createRadialGradient(cx, cy, 0, cx, cy, 16 * S2); gl.addColorStop(0, 'rgba(255,200,110,.7)'); gl.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = gl; g.fillRect(cx - 16 * S2, cy - 16 * S2, 32 * S2, 32 * S2); g.fillStyle = '#ffe2a0'; g.fillRect(cx - 2 * S2, cy - 6 * S2, 4 * S2, 6 * S2); } });
+    // river lanterns with words
+    L.slice().sort((a, b) => a.y - b.y).forEach(l => { if (l.delay > 0) { l.delay -= dt; return; } l.x += .012 * dt * 2.2; if (l.x > 1.3) l.x = -.3;
+      const sc = .7 + (l.y - .6) * 1.4, x = X(l.x), y = Y(l.y) + Math.sin(tm * 1.2 + l.ph) * 3 * S2, s = 26 * S2 * sc, fl = .85 + .15 * Math.sin(tm * 8 + l.ph);
+      const rf = g.createLinearGradient(x, y, x, y + s * 4); rf.addColorStop(0, `rgba(255,190,100,${.35 * fl})`); rf.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = rf; g.fillRect(x - s * .5, y + s * .5, s, s * 4);
+      const gl = g.createRadialGradient(x, y, 0, x, y, s * 3); gl.addColorStop(0, `rgba(255,190,110,${.45 * fl})`); gl.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gl; g.fillRect(x - s * 3, y - s * 3, s * 6, s * 6);
+      g.fillStyle = `hsl(${l.hue},55%,30%)`; g.beginPath(); g.ellipse(x, y + s * .55, s * 1.05, s * .3, 0, 0, 7); g.fill();
+      g.fillStyle = `hsl(${l.hue},85%,72%)`; g.beginPath(); g.roundRect(x - s * .5, y - s * .7, s, s * 1.2, s * .2); g.fill(); g.fillStyle = `rgba(255,248,220,${fl})`; g.beginPath(); g.roundRect(x - s * .3, y - s * .45, s * .6, s * .75, s * .15); g.fill();
+      word(l.o.q, x, y + s * 1.7, 30 + sc * 8, DR ? .35 : .95, false); });
+    // a new word: launches from the near bank as a big sky lantern and rises into the night
+    for (let i = FL.length - 1; i >= 0; i--) { const f = FL[i]; f.t += dt; const k = Math.min(1, f.t / 14), e = 1 - Math.pow(1 - k, 2); if (f.t > 16) { FL.splice(i, 1); continue; }
+      const x = X(f.x + Math.sin(f.t * .6) * .02), y = Y(.93 - e * .8), s = (64 - e * 34) * S2, a = f.t > 14 ? 1 - (f.t - 14) / 2 : 1; skyLantern(x, y, s, a, tm, f.ph); word(f.o.q, x, y + s * 1.6, 54 - e * 14, a); }
+    // someone is writing at the kiosk right now: a lantern on the water fills in letter by letter
+    if (DR && DR.text) { const x = X(.5), y = Y(.8) + Math.sin(tm) * 4 * S2, s = 50 * S2; skyLantern(x, y, s, .7 + .3 * Math.sin(tm * 3), tm, 0); word(DR.text, x, y + s * 1.8, 62);
+      g.textAlign = 'center'; g.font = `${22 * S2}px "Atkinson Hyperlegible"`; g.fillStyle = 'rgba(255,225,180,.85)'; g.fillText('someone is writing a kind word…', x, y - s * 1.4); }
+    g.textAlign = 'center'; g.font = `700 ${19 * S2}px "Atkinson Hyperlegible"`; g.fillStyle = 'rgba(255,225,190,.6)'; g.fillText('LANTERN RIVER  ·  EVERY KIND WORD LEFT TONIGHT', Wd / 2 + 120 * S2, 40 * S2);
     requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   return { add, draft: d => { DR = d && d.text && d.text.trim() ? d : null; } };
