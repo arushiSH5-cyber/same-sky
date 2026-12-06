@@ -31,12 +31,13 @@ const server = createServer((req, res) => {
   if (url.pathname === '/homes.json') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify(homes)); }
   if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok · ${homes.length} homes · ${wss.clients.size} screens`); }
   // take-home postcards (used when there is no online relay): phones on the same Wi-Fi open http://<laptop-ip>:PORT/c/<id>
+  if (url.pathname === '/card' && req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' }); return res.end(); }
   if (url.pathname === '/card' && req.method === 'POST') {
     const parts = []; let n = 0;
     req.on('data', d => { n += d.length; if (n < 1800000) parts.push(d); });
     req.on('end', () => { const buf = Buffer.concat(parts); if (n > 1800000 || buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8) { res.writeHead(400); return res.end('not a postcard'); }
       const id = [...randomBytes(9)].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); writeFileSync(join(CARDS, id + '.jpg'), buf);
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id })); });
+      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify({ id })); });
     return;
   }
   const cm = url.pathname.match(/^\/c\/([a-z0-9]{6,20})(\.jpg)?$/);

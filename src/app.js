@@ -437,6 +437,18 @@ function buildHouse(h) {
   }
   updateHouse(h, 0);
 }
+// big homes (yours while building, each new arrival) push their neighbours smaller so houses never cut into each other
+const natScale = h => h.isYou ? 1.8 : h.beacon ? 1.7 : h.human ? 1.3 : 1.05, BODY = .58;
+let fitT = 0, CROWD = 1;   // 1 on a quiet planet, down to .5 when it is packed with lit homes
+function fitHomes(dt) {
+  const onP = h => h.slot && h.mesh && h.mesh.parent === planetG;
+  if ((fitT -= dt) <= 0) { fitT = .3; let lit = 0; for (const h of S.homes) if (h.human && h.lit > .5) lit++; CROWD = clamp(1 - (lit - 45) / 140, .5, 1);
+    const prio = new Map(); S.homes.forEach((h, i) => { if (onP(h) && (h === S.you || h.beacon)) prio.set(h, h === S.you ? 1e9 : i + 1); });
+    for (const o of S.homes) { if (!onP(o)) continue; const po = prio.get(o) || 0; let t = natScale(o);
+      for (const [b, pb] of prio) { if (b === o || pb <= po) continue; const dist = o.slot.d.angleTo(b.slot.d) * RAD; if (dist > 3.2) continue; t = Math.min(t, (dist - BODY * natScale(b) - .05) / BODY); }
+      const real = o.gid && !String(o.gid).startsWith('demo'); o._fit = Math.max(real ? .6 : 0, t); } }
+  for (const o of S.homes) { if (o._fit === undefined || o._pop !== undefined || !onP(o)) continue; const c = o.mesh.scale.x; if (Math.abs(c - o._fit) < .002) continue; o.mesh.scale.setScalar(Math.max(.001, c + (o._fit - c) * Math.min(1, dt * 5))); }
+}
 function updateHouse(h, dt) {
   if (h._pop !== undefined && h.mesh) { const a = (S.t - h._pop) / .35; h.mesh.scale.setScalar((h.isYou ? 1.8 : 1.3) * (a >= 1 ? 1 : .9 + .1 * easeOutBack(a))); if (a >= 1) delete h._pop; }
   if (h.dropT !== undefined) { const hide = S.t < h.dropT; if (h.mesh) h.mesh.visible = !hide; if (!hide) delete h.dropT; }
@@ -444,8 +456,8 @@ function updateHouse(h, dt) {
   h.pivots.forEach((pv, i) => { const s = clamp(b - i, 0, 1); const e = easeOutBack(s); pv.visible = s > .001; pv.rotation.x = h.style ? 0 : (1 - s) * Math.PI / 2; pv.scale.setScalar(h.style ? Math.max(.001, e) : .25 + .75 * Math.min(1, e)); });
   const rp = clamp(h.roofP, 0, 1); h.roofG.visible = rp > .001 && b >= n - .01; h.roofG.scale.setScalar(Math.max(.001, easeOutBack(rp))); h.roofG.rotation.y = (1 - rp) * 2.4;
   const pulse = .82 + .18 * Math.sin(S.t * 1.7 + h.phase);
-  const boost = 1 + h.boost * 2.2;
-  if (h.human) { h.mats.litM.emissiveIntensity = h.lit * style.winI * (.9 + .1 * Math.sin(S.t * 2.3 + h.phase * 3)) * boost; h.mats.heroM.emissive.copy(hsl(h.hue, .9, .6)); h.mats.heroM.emissiveIntensity = h.lit * style.heroI * pulse * boost; h.halo.material.opacity = h.lit * (style.light ? .22 : .28) * pulse * Math.min(2, boost); }
+  const boost = 1 + h.boost * 2.2, cw = (h === S.you || h.boost > .05) ? 1 : CROWD;
+  if (h.human) { h.mats.litM.emissiveIntensity = h.lit * style.winI * (.9 + .1 * Math.sin(S.t * 2.3 + h.phase * 3)) * boost; h.mats.heroM.emissive.copy(hsl(h.hue, .9, .6)); h.mats.heroM.emissiveIntensity = h.lit * style.heroI * pulse * boost * cw; h.halo.material.opacity = h.lit * (style.light ? .22 : .28) * pulse * Math.min(2, boost) * cw * cw; }
   else { h.mats.litM.emissiveIntensity = 0; h.mats.heroM.emissive.set('#7f9cff'); h.mats.heroM.emissiveIntensity = .5; h.halo.material.opacity = .08; }
   if (h.d === 'mem') { const o = h.orbit; const a = o.a + S.t * o.sp; h.mesh.position.set(Math.cos(a) * o.r, o.y + Math.sin(S.t * .6 + h.phase) * .35, Math.sin(a) * o.r); h.mesh.rotation.y = -a + Math.PI / 2; }
 }
@@ -465,7 +477,10 @@ function linkMeshes(L) {
   for (let i = 0; i < N; i++) L.bulbs.setColorAt(i, cols[i % cols.length]);
   L.N = N; fxG.add(L.line, L.bulbs);
 }
-function addLink(a, b, instant) { const L = { a, b, p: instant ? 1 : 0, t0: S.t }; linkMeshes(L); S.links.push(L); return L; }
+let SEED_LINKS = 0; const LINK_MAX = 30;   // a busy night keeps only the newest strings of lights, so the planet never turns into one glow
+function addLink(a, b, instant) { const L = { a, b, p: instant ? 1 : 0, t0: S.t }; linkMeshes(L); S.links.push(L);
+  while (S.links.length > SEED_LINKS + LINK_MAX) { const o = S.links.splice(SEED_LINKS, 1)[0]; if (o && o.line) { fxG.remove(o.line, o.bulbs); o.line.geometry.dispose(); o.bulbs.geometry.dispose(); } }
+  return L; }
 const _m = new THREE.Matrix4(), _pa = V3(), _pb = V3(), _pc = V3(), _q = new THREE.Quaternion();
 function updateLinks() {
   for (const L of S.links) {
@@ -596,9 +611,9 @@ function houseTopScreen(h) {
     h._lb = _hb.isEmpty() ? null : _hb.clone(); h._lbT = S.t;
   }
   if (!h._lb) return toScreen(topWorld(h));
-  let top = Infinity, x0 = Infinity, x1 = -Infinity; const b = h._lb;
-  for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { const p = toScreen(_hc.set(x, y, z).applyMatrix4(h.mesh.matrixWorld)); if (p.y < top) top = p.y; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
-  return { x: (x0 + x1) / 2, y: top, ok: true };
+  // the roof's peak (top centre of the house), so the label points straight down at it, not at a house behind
+  const b = h._lb, p = toScreen(_hc.set((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).applyMatrix4(h.mesh.matrixWorld));
+  return { x: p.x, y: p.y, ok: true };
 }
 function updOverlays() {
   if (tagH) { if (S.t > tagUntil) hideTag(); else { const s = houseTopScreen(tagH); const t = $('#tag'); t.style.transform = `translate(${s.x}px,${s.y - 10}px) translate(-50%,-100%)`; } }
@@ -684,6 +699,7 @@ function loop(now) {
     if (humAge < 5 && S.you) { const da = (h.d === 'mem' || S.you.d === 'mem') ? 1.6 : h.slot.d.angleTo(S.you.slot.d) * 4; const w = Math.exp(-Math.pow(humAge * 3 - da, 2)) * S.hum; b = Math.max(b, w * 1.2); }
     h.boost = b; updateHouse(h, dt);
   }
+  fitHomes(dt);
   // lanterns
   if (lanterns) { lanterns.geometry.setDrawRange(0, Math.ceil(lanterns.userData.data.length * PERF.lanternFrac)); const p = lanterns.geometry.attributes.position, data = lanterns.userData.data; data.forEach((l, i) => { l.h += dt * l.sp; if (l.h > 7) l.h = 0; const r = surfR(l.d) + .3 + l.h; p.setXYZ(i, l.d.x * r + Math.sin(S.t + i) * .1, l.d.y * r, l.d.z * r); }); p.needsUpdate = true; lanterns.material.opacity = 1; }
   clouds.forEach(c => { const u = c.userData; const a = u.a + S.t * u.sp; c.position.set(Math.cos(a) * u.r, u.y, Math.sin(a) * u.r); c.rotation.y = -a; });
@@ -1739,6 +1755,9 @@ function startStation() {
     sampleT = setTimeout(sampleHouse, 3200);
   }
   const sendDraft = () => bus.send({ type: 'draft', d: F4.cont ? { cont: F4.cont, style: F4.style, hue: F4.hue, light: F4.light, pet: F4.pet, dish: F4.dish, text: F4.text } : null });
+  // a refreshed or closed controller never leaves a half-built house showing on the wall
+  addEventListener('pagehide', () => { if (!S.you || !S.you.placed) bus.send({ type: 'draft', d: null }); });
+  setTimeout(() => bus.send({ type: 'draft', d: null }), 1500);
   /* the flow: 4 quick taps */
   const blank = () => ({ step: 0, cont: null, style: 'cottage', hue: 338, light: 'lantern', dish: 'noodles', pet: 'cat', text: '', id: null });
   let F4 = blank(), idleT = 0, demoRun = 0, tour = [], ti = 0;
@@ -1965,7 +1984,8 @@ async function takeHome(cv, cardKey) {
       const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .88));
       for (const base of CARD_BASES) {   // online first; the laptop's own Wi-Fi address if the internet is down
         try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
-          const res = await fetch(base + '/card', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, signal: ctl.signal }); clearTimeout(to);
+          const post = (window.SAMESKY_RELAY && base === window.SAMESKY_LAN) ? location.origin : base;   // same laptop: upload to itself, phones get its Wi-Fi address
+          const res = await fetch(post + '/card', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, signal: ctl.signal }); clearTimeout(to);
           if (res.ok) { url = base + '/c/' + (await res.json()).id; break; } } catch (_) {}
       }
       if (!url) throw new Error('no postcard host reachable'); lastCard = { key, url };
@@ -2071,6 +2091,7 @@ function v4boot() {
 if (!FLOOR_MODE) {
 seed(); buildWorld(); resize(); fitPhone(); if (QS4.get('q')) setQuality(+QS4.get('q'));
 (function seedLinks() { const pairs = []; for (const a of S.homes) for (const b of S.homes) { if (a.id >= b.id || a.d === b.d || a.d === 'mem' || b.d === 'mem') continue; let s = 0; for (const t of a.topics) if (b.topics.has(t)) s++; if (s) pairs.push([s, a, b]); } pairs.sort((x, y) => y[0] - x[0]); const used = new Set(); for (const [, a, b] of pairs) { if (used.has(a) || used.has(b)) continue; addLink(a, b, true); used.add(a); used.add(b); if (S.links.length >= 3) break; } })();
+SEED_LINKS = S.links.length;
 requestAnimationFrame(loop);
 pickCandidates();
 setTimeout(makeWelcome, 1200);
@@ -2083,6 +2104,8 @@ function youScreen() {   // test hook: where your house is on screen (centre and
   const h = S.you; if (!h || !h.mesh || !h.slot) return null; const sc = h.mesh.scale.x || 1, up = h.slot.d;
   const g = planetG.localToWorld(up.clone().multiplyScalar(surfR(up))), t = planetG.localToWorld(up.clone().multiplyScalar(surfR(up) + 1.25 * sc));
   const a = g.clone().project(camera), b = t.clone().project(camera), r = canvas.getBoundingClientRect();
-  return { cx: +((a.x + b.x) / 2).toFixed(2), cy: +((a.y + b.y) / 2).toFixed(2), hPct: Math.round(Math.abs(b.y - a.y) / 2 * 100), dist: +camera.position.distanceTo(g).toFixed(1), viewW: Math.round(r.width), viewH: Math.round(r.height) };
+  houseTopScreen(h); let hp = Math.abs(b.y - a.y) / 2;   // size from the house's real outline when known
+  if (h._lb) { let y0 = 9, y1 = -9, x0 = 9, x1 = -9; const L = h._lb; for (const x of [L.min.x, L.max.x]) for (const y of [L.min.y, L.max.y]) for (const z of [L.min.z, L.max.z]) { const q = _hc.set(x, y, z).applyMatrix4(h.mesh.matrixWorld).project(camera); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); } hp = Math.max(hp, (y1 - y0) / 2, (x1 - x0) / 2 * r.width / r.height); }
+  return { cx: +((a.x + b.x) / 2).toFixed(2), cy: +((a.y + b.y) / 2).toFixed(2), hPct: Math.round(hp * 100), dist: +camera.position.distanceTo(g).toFixed(1), viewW: Math.round(r.width), viewH: Math.round(r.height) };
 }
 window.E2 = { PERF, setQuality, ROAD, WK, edgeDirs, youScreen, get LIFE() { return LIFE; }, get slotsAll() { return allSlots(); } };
