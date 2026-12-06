@@ -564,9 +564,9 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function pick(e) { const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return; const h = hit.object.userData.h; if (!h || !h.human || h.lit < .5) return; focusOn(h); showTag(h, 6500); chime(h.hue); burst(heroWorld(h), h.hue, 50, 2.5); setTimeout(() => { if (S.focus === h && !S.auto && !S.finale && cur !== 6) idle(); }, 7000); }
 
 // the projector shows the same side of the planet as the kiosk, live: the kiosk sends how the planet is turned ~8 times a second
-let pqSendT = 0, pqT = 0, pqLast = ''; const pqTarget = new THREE.Quaternion();
+let pqSendT = 0, pqT = 0, pqLast = '', pqSentAt = 0; const pqTarget = new THREE.Quaternion();
 function planetMirror(dt) {
-  if (IS_STATION) { if (S.t < pqSendT || S.mode === 'walk') return; pqSendT = S.t + .12; const q = planetG.quaternion; const k = [q.x, q.y, q.z, q.w].map(v => v.toFixed(3)).join(); if (k === pqLast && S.t < pqSendT + 1) return; pqLast = k;
+  if (IS_STATION) { if (S.t < pqSendT || S.mode === 'walk') return; pqSendT = S.t + .12; const q = planetG.quaternion; const k = [q.x, q.y, q.z, q.w].map(v => v.toFixed(3)).join(); if (k === pqLast && S.t - pqSentAt < 1) return; pqLast = k; pqSentAt = S.t;
     try { bus.send({ type: 'pq', q: [q.x, q.y, q.z, q.w] }); } catch (_) {} return; }
   if (FLOOR_MODE || S.mode === 'walk' || performance.now() - pqT > 3000 || performance.now() - lastArrival < 8000) return;
   planetG.quaternion.slerp(pqTarget, 1 - Math.exp(-dt * 6));
@@ -671,6 +671,8 @@ setInterval(() => { let el = document.getElementById('sndhint'); const need = !/
   if (!need && el) el.remove(); }, 600);
 // small corner label: which live connection this screen is on. Every screen must show the same one to stay in sync.
 const BUILD_ID = '__BUILD__';
+// every screen keeps itself on the newest version: if a newer one is live, it reloads itself (never in the middle of someone building)
+if (/^https?:$/.test(location.protocol)) setInterval(() => { fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/="(\d\d-\d\d \d\d:\d\d)"/); if (m && m[1] !== BUILD_ID && m[1] > BUILD_ID && !(S.you && !S.you.placed) && !WALLGHOST) location.reload(); }).catch(() => {}); }, 30000);
 setInterval(() => { let el = document.getElementById('linkbadge'); if (!el) { el = document.createElement('div'); el.id = 'linkbadge'; el.style.cssText = 'position:fixed;right:10px;bottom:8px;z-index:99998;font:600 12px "Atkinson Hyperlegible",sans-serif;padding:4px 10px;border-radius:999px;background:rgba(10,10,30,.6);pointer-events:none'; document.body.appendChild(el); }
   const on = document.documentElement.dataset.relay === 'on', room = (new URLSearchParams(location.search).get('room') || 'show'); const where = window.SAMESKY_RELAY ? 'laptop' : 'online';
   el.style.color = on ? '#9be7b0' : '#ff9a8a'; el.textContent = (on ? '● live' : '○ not connected') + ' · ' + where + ' · ' + room + ' · ' + BUILD_ID; }, 1000);
