@@ -1,15 +1,128 @@
 # Same Sky
 
-An interactive 3D art piece for the NODE "Human in the Loop" creative hackathon (Track 3 Interactive, Exhibition 2).
+**Different homes. Same sky.**
 
-A tiny planet. Each visitor picks a continent, a house and its colour, festival lights, a pet and a food to share,
-and leaves a kind word for the world. Their home lands on the globe with a beam of light. Then they explore everyone
-else's homes, walk the roads to the festivals, and look up at the same constellations.
-Different homes. Same sky.
+An interactive 3D art piece for **NODE "Human in the Loop"**, Track 3 · Interactive Experiences, Exhibition 2.
+Team **Nodes Before Bros**.
 
-- **Screens:** no parameter = controller · `?type=view` big wall · `?type=river` / `?type=table` floor screens
-- **At the venue:** `npm i && npm run fresh` runs the show server on the laptop (no internet needed). See [VENUE.md](VENUE.md).
-- **Online sync:** the online version runs on Cloudflare Pages and syncs between computers through a small relay ([relay/](relay/)); its address is set at build time and isn't stored here. `?room=<name>` starts a separate, empty planet.
-- **Take-home postcard:** at the end, each visitor gets a postcard of their home with its own QR code. Pointing a phone camera at it opens that one postcard to keep. Cards are stored online on the relay, or on the laptop if the internet is down.
+![The projector wall the moment a new home lands](docs/img/wall-arrival.jpg)
 
-Built with three.js. One self-contained `dist/index.html`; no paid APIs; the AI never writes the words on screen.
+Same Sky is one tiny shared planet. The AI builds the houses; only people can turn the lights on.
+A visitor walks up to the touch kiosk, picks where they're from, a house, its colour, festival lights, a pet and a food
+to share, and leaves one kind word for the world. Their home lands on the planet on the big wall with a beam of light,
+their word floats across one floor pool, and their dish lands on the shared dinner table on the other.
+Then they explore everyone else's homes, walk the roads to the festivals, and leave with a postcard of their home on their phone.
+
+Every light on the planet was switched on by a person. The AI never writes the words on screen.
+
+## Live demo
+
+Open each link on its own screen. They sync live.
+
+| Screen | Link |
+|---|---|
+| Touch kiosk (controller) | https://same-sky-relay.pages.dev/ |
+| Projector wall | https://same-sky-relay.pages.dev/?type=view |
+| LED pool 1 · Lantern River | https://same-sky-relay.pages.dev/?type=river |
+| LED pool 2 · Dinner Table | https://same-sky-relay.pages.dev/?type=table |
+
+To try it on one computer, open the controller in one window and the wall in another, then build a home.
+Add `&room=yourname` to every link for a private, empty planet.
+
+## How it uses the room
+
+![Exhibition 2 layout: projector wall, two LED pools, touch kiosk](docs/exhibit.svg)
+
+One self-contained web page drives every screen. Each screen opens the same page with its own `?type=` setting,
+and they stay in sync live.
+
+| Screen | Setting | Size | What it shows |
+|---|---|---|---|
+| Projector wall | `?type=view` | 8,640 × 2,160 · 4:1 | The shared planet. Shows each home while it is being built, then its beam of light as it lands, its kind word, and the two homes it connects to |
+| LED pool 1 | `?type=river` | 1,600 × 1,600 · 1:1 | Lantern River: every kind word floats by as a lantern among lily pads |
+| LED pool 2 | `?type=table` | 1,600 × 1,600 · 1:1 | Everyone's Dinner Table: every visitor's dish joins the round table |
+| Touch kiosk | no setting | any landscape screen | The controller, where visitors build and explore |
+| Second kiosk (optional) | no setting | any landscape screen | The same controller page, for exploring while someone else builds |
+| Visitor's phone | QR at the end | phone | Their own take-home postcard |
+
+The wall layout is made for 4:1 (not a stretched 16:9), the pools are drawn for a square, and the wall renders at
+60 fps up to 3,840 × 960 on a laptop GPU. At full 8,640 × 2,160 it caps the pixel count and steps quality down smoothly if
+the frame rate drops.
+
+## The visitor's journey
+
+| 1. Welcome | 2. Build |
+|---|---|
+| ![Controller welcome screen](docs/img/controller-welcome.jpg) | ![Picking a house, with "your home" marked on the planet](docs/img/controller-build.jpg) |
+| **3. Light it up** | **4. Lit, now explore** |
+| ![Festival lights and a pet at the door](docs/img/controller-lights.jpg) | ![Your home is lit; explore everyone's world](docs/img/controller-done.jpg) |
+
+While they build, the wall shows the home taking shape:
+
+![The wall while a home is being built](docs/img/wall-building.jpg)
+
+And the two floor pools get their word and their dish:
+
+| Lantern River (pool 1) | Dinner Table (pool 2) |
+|---|---|
+| ![Kind words floating as lanterns](docs/img/pool-river.jpg) | ![Everyone's dinner table](docs/img/pool-table.jpg) |
+
+After building, visitors can:
+- **Walk the roads** from their door to every festival and home
+- **Look around** from the top, the side, street level, or ride along with someone walking
+- **Visit homes** and read other people's kind words
+- **Festival tour** of every festival on the planet
+- **Same sky**: look up at the constellations everyone shares
+- **Take a postcard home**: a QR code made for that one postcard opens it on their phone
+
+Six worlds take turns every few minutes (Lantern River, Sakura Dusk, Origami Moon, Pastel Paper, Cotton Candy,
+Cosmic Clay), so the room keeps changing all evening.
+
+## How it meets the judging criteria
+
+**Conceptual thinking.** "Human in the Loop" is taken literally: the machine builds every house, but a house stays a
+dark lantern until a person gives it a kind word. The planet only lights up because people were there. No names or
+countries are shown, only continents and kind words, so strangers meet as neighbours.
+
+**Execution.**
+- One self-contained page, built with three.js; no paid APIs.
+- Every screen is in sync, and a screen that joins late gets every home made so far.
+- Screens reconnect on their own if the network drops.
+- Neighbouring houses shrink to make room for a new one, and the glow stays readable on a full planet.
+- Tested end to end: all four screens in separate browsers, 15 visitors in a row at 60 fps, a full planet of 139 homes,
+  the server restarting mid-show, and 40 screens at once on the online version.
+
+**Interactivity & hardware.**
+- The touch kiosk is the visitor's own studio: big touch targets, building step by step, a mic for saying the kind word out loud.
+- The projector wall and both LED pools each react to what the visitor makes, in real time.
+- The visitor's phone becomes the last screen of the piece, holding their postcard.
+
+## Run it
+
+```bash
+npm install
+npm run fresh      # build, then start the show server with an empty planet
+```
+
+The server prints the address for every screen. Open the controller on the kiosk and `?type=view`, `?type=river`,
+`?type=table` on the wall and pools. `npm start` keeps the homes from earlier.
+
+The online version runs the same page on Cloudflare Pages with a small relay for live sync ([relay/](relay/)).
+`?room=<name>` opens a separate, empty planet. Venue checklist: [VENUE.md](VENUE.md).
+
+## Tests
+
+Browser tests in [test/](test/) run on Playwright:
+- `demo.py`: all four screens in separate browsers
+- `sync.py` and `sync_cloud.py`: live sync, laptop and online
+- `walk.py`: walkers stay out of houses
+- `worlds.py`: your house is clear in all six worlds
+- `perf.py`: frame times at wall sizes
+- `rehearsal.py`: 15 visitors in a row
+- `postcard.py`: take-home postcard
+- `load.mjs`: 40 screens at once
+
+## Built with
+
+three.js, esbuild, Node + ws for the show server, Cloudflare Pages + Durable Objects for online sync, qrcode-generator.
+Fonts: Gloock, Atkinson Hyperlegible, Nanum Pen Script (all open licence, bundled in [vendor/](vendor/)).

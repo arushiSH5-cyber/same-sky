@@ -616,7 +616,11 @@ function houseTopScreen(h) {
   return { x: p.x, y: p.y, ok: true };
 }
 function updOverlays() {
-  if (tagH) { if (S.t > tagUntil) hideTag(); else { const s = houseTopScreen(tagH); const t = $('#tag'); t.style.transform = `translate(${s.x}px,${s.y - 10}px) translate(-50%,-100%)`; } }
+  if (tagH) { if (S.t > tagUntil) hideTag(); else { const s = houseTopScreen(tagH); const t = $('#tag');
+    // keep the label fully on screen (never under the world bar or off an edge)
+    const W = canvas.clientWidth, tw = t.offsetWidth, th = t.offsetHeight, top = (IS_STATION ? 84 : 12) + th + 10;
+    const x = clamp(s.x, tw / 2 + 12, Math.max(tw / 2 + 12, W - tw / 2 - 12)), y = Math.max(s.y, top);
+    t.style.transform = `translate(${x}px,${y - 10}px) translate(-50%,-100%)`; } }
   // echoes in idle
   const e = $('#echo');
   if (!S.focus && !S.focusPair && !S.finale && S.mode === 'planet' && !tagH && S.t > S.nextEcho) {
