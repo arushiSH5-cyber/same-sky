@@ -563,13 +563,23 @@ function spinBy(yaw, pitch) { if (S.focus || S.focusPair) idle(); S.spinVel = ya
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function pick(e) { const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return; const h = hit.object.userData.h; if (!h || !h.human || h.lit < .5) return; focusOn(h); showTag(h, 6500); chime(h.hue); burst(heroWorld(h), h.hue, 50, 2.5); setTimeout(() => { if (S.focus === h && !S.auto && !S.finale && cur !== 6) idle(); }, 7000); }
 
-// the projector shows the same side of the planet as the kiosk, live: the kiosk sends how the planet is turned ~8 times a second
-let pqSendT = 0, pqT = 0, pqLast = '', pqSentAt = 0; const pqTarget = new THREE.Quaternion();
+// the projector shows exactly what the kiosk shows, live, in every mode (planet, look around, street view, walking,
+// ride along, tours, same sky): the kiosk sends its camera and how the planet is turned ~12 times a second
+let pqSendT = 0, pqT = 0, pqLast = '', pqSentAt = 0, camOn = false, wallFov = 32, camCl = false; const pqTarget = new THREE.Quaternion(), smQ = new THREE.Quaternion(), smP = V3(), smL = V3(), smU = V3(0, 1, 0), camP = V3(), camL = V3(), camU = V3(0, 1, 0); let camF = 32;
 function planetMirror(dt) {
-  if (IS_STATION) { if (S.t < pqSendT || S.mode === 'walk') return; pqSendT = S.t + .12; const q = planetG.quaternion; const k = [q.x, q.y, q.z, q.w].map(v => v.toFixed(3)).join(); if (k === pqLast && S.t - pqSentAt < 1) return; pqLast = k; pqSentAt = S.t;
-    try { bus.send({ type: 'pq', q: [q.x, q.y, q.z, q.w] }); } catch (_) {} return; }
-  if (FLOOR_MODE || S.mode === 'walk' || performance.now() - pqT > 3000 || performance.now() - lastArrival < 8000) return;
-  planetG.quaternion.slerp(pqTarget, 1 - Math.exp(-dt * 6));
+  if (IS_STATION) { if (S.t < pqSendT) return; pqSendT = S.t + .08; const q = planetG.quaternion, c = camera.position;
+    const k = [q.x, q.y, q.z, q.w, c.x, c.y, c.z, look.x, look.y, look.z, camera.fov].map(v => v.toFixed(3)).join(); if (k === pqLast && S.t - pqSentAt < 1) return; pqLast = k; pqSentAt = S.t;
+    const cl = !!(S._cl || WK.on || S.mode === 'view' || S.mode === 'inside');
+    try { bus.send({ type: 'cam', q: [q.x, q.y, q.z, q.w], p: c.toArray(), l: look.toArray(), u: camera.up.toArray(), f: camera.fov, cl, ppl: PEOPLE_ON }); } catch (_) {} return; }
+  if (FLOOR_MODE) return;
+  const fresh = performance.now() - pqT < 3000;
+  if (!fresh) { if (camOn) { camOn = false; camera.fov = wallFov; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); if (camCl) { camCl = false; closeLook(false); } } return; }
+  if (!camOn) { camOn = true; wallFov = camera.fov; smQ.copy(planetG.quaternion); smP.copy(camera.position); smL.copy(look); smU.copy(camera.up); }
+  // smooth our own copy toward the kiosk, then take it whole: the wall's own camera never pulls against it
+  const f = 1 - Math.exp(-dt * 10);
+  smQ.slerp(pqTarget, f); smP.lerp(camP, f); smL.lerp(camL, f); smU.lerp(camU, f).normalize();
+  planetG.quaternion.copy(smQ); camera.position.copy(smP); look.copy(smL); camera.up.copy(smU); camera.lookAt(look);
+  if (Math.abs(camera.fov - camF) > .05) { camera.fov += (camF - camera.fov) * f; camera.updateProjectionMatrix(); }
 }
 function updCamera(dt) {
   const f = 1 - Math.exp(-dt * 2.2);
@@ -1118,7 +1128,7 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('look') && STYLES[qs.get('look')]) { curStyle = qs.get('look'); style = STYLES[curStyle]; }
 
 /* ============ debug hooks (for testing) ============ */
-window.E = { S, F, get planetQ() { const q = planetG.quaternion; return [q.x, q.y, q.z, q.w]; }, get curStyle() { return curStyle; }, get ghost() { return WALLGHOST && { style: WALLGHOST.style, pet: WALLGHOST.pet, cont: WALLGHOST._cont }; }, get focusDir() { const f = S.focus || (S.focusPair && S.focusPair[0]); return f && f.slot && f.slot.d ? f.slot.d.toArray() : null; }, go, chooseWhere, startVoice, throwIt, holdDown, holdUp, finale, autoplay, setStyle, setVersion, setScreen, idle, focusOn };
+window.E = { S, F, get view() { const qi = planetG.quaternion.clone().invert(); const p = camera.position.clone().applyQuaternion(qi), l = look.clone().applyQuaternion(qi); return { p: p.toArray(), l: l.toArray(), f: camera.fov, ppl: PEOPLE_ON }; }, get planetQ() { const q = planetG.quaternion; return [q.x, q.y, q.z, q.w]; }, get curStyle() { return curStyle; }, get ghost() { return WALLGHOST && { style: WALLGHOST.style, pet: WALLGHOST.pet, cont: WALLGHOST._cont }; }, get focusDir() { const f = S.focus || (S.focusPair && S.focusPair[0]); return f && f.slot && f.slot.d ? f.slot.d.toArray() : null; }, go, chooseWhere, startVoice, throwIt, holdDown, holdUp, finale, autoplay, setStyle, setVersion, setScreen, idle, focusOn };
 
 /* ---------- doodles (hand-drawn SVG, no system emoji) ---------- */
 const INK = '#4a3426', st4 = `stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"`;
@@ -1523,7 +1533,7 @@ function walkAroundHomes() {
 function walkTick(dt) {
   if (!WK.on) return;
   if (WK.mesh && WK.mesh.parent !== planetG) planetG.add(WK.mesh);
-  if (WK.ride) { const m = WK.ride.m; WK.p.copy(m.position).normalize(); WK.h.set(0, 0, -1).applyQuaternion(m.quaternion); WK.h.sub(WK.p.clone().multiplyScalar(WK.p.dot(WK.h))).normalize(); return; }
+  if (WK.ride) { const m = WK.ride.m; WK.p.copy(m.position).normalize(); WK.h.set(0, 0, -1).applyQuaternion(m.quaternion); WK.h.sub(WK.p.clone().multiplyScalar(WK.p.dot(WK.h))).normalize(); if (S.t > WK.sendT) { WK.sendT = S.t + .2; bus.send({ type: 'walk', p: WK.p.toArray(), h: WK.h.toArray() }); } return; }
   const K = WK.keys; let fwd = (K.up ? 1 : 0) - (K.down ? 1 : 0), turn = (K.left ? 1 : 0) - (K.right ? 1 : 0);
   if (fwd || turn) WK.path = null;
   if (WK.path) {   // follow the road to where they asked to go
@@ -2080,7 +2090,7 @@ const bus = (() => {
     relay: !!RELAY,
     on: f => { hs.push(f); if (early.length) { const q = early; early = []; setTimeout(() => q.forEach(m => hs.forEach(h => h(m))), 0); } },
     send(m) { m.mid = Math.random().toString(36).slice(2) + Date.now(); remember(m.mid); try { bc && bc.postMessage(m); } catch (_) {} relay(m, null); try { localStorage.setItem('gt4-bus', JSON.stringify(m)); } catch (_) {}
-      if (RELAY && !wsSend(m) && !['walk', 'draft', 'look', 'world', 'tap', 'hello', 'pq'].includes(m.type)) { out.push(m); if (out.length > 60) out.shift(); } }
+      if (RELAY && !wsSend(m) && !['walk', 'draft', 'look', 'world', 'tap', 'hello', 'cam'].includes(m.type)) { out.push(m); if (out.length > 60) out.shift(); } }
   };
 })();
 let MEM4 = [];
@@ -2194,7 +2204,8 @@ function v4boot() {
   else startStation();
   if (!IS_STATION) bus.on(m => {
     if (m.type === 'world' && m.v === 2 && STYLES[m.w] && m.w !== curStyle) switchWorld(m.w, 'remote');
-    if (m.type === 'pq' && m.q) { pqTarget.fromArray(m.q); pqT = performance.now(); }
+    if (m.type === 'cam' && m.q) { pqTarget.fromArray(m.q); camP.fromArray(m.p); camL.fromArray(m.l); camU.fromArray(m.u); camF = m.f || 32; pqT = performance.now();
+      if (!!m.cl !== camCl) { camCl = !!m.cl; closeLook(camCl); } if (typeof m.ppl === 'boolean' && m.ppl !== PEOPLE_ON) { PEOPLE_ON = m.ppl; if (lifeG) lifeG.visible = PEOPLE_ON; } }
     if (m.type === 'look') { if (performance.now() - lastArrival < 9000) return;
       if (m.you && WALLGHOST) { focusOn(WALLGHOST); return; }
       if (!m.d) { if (!WALLGHOST) idle(); return; }
@@ -2204,7 +2215,7 @@ function v4boot() {
   else { bus.on(m => { if (m.type === 'world' && m.v === 2 && STYLES[m.w] && m.w !== curStyle) switchWorld(m.w, 'remote'); }); setTimeout(() => { try { bus.send({ type: 'hello' }); } catch (_) {} }, 1200); }
   if (!IS_STATION) bus.on(m => { if (m.type === 'hello') { try { bus.send({ type: 'world', v: 2, w: curStyle }); } catch (_) {} } });
   bus.on(m => { if (m.type === 'sync' && !FLOOR_MODE) { let n = 0; m.homes.forEach(o => { if (o && o.id && !S.homes.some(h => h.gid === o.id)) { const h = homeFrom(o, true); if (h) { S.words += h.words; n++; } } }); if (n) S.shownWords = S.words; } if (m.type === 'add' && m.o && !S.homes.some(h => h.gid === m.o.id)) arriveOn(m.o); if (m.type === 'sky' && !IS_STATION) { showConstellation(); caption(`<small>Look up</small><q>Different homes. Same sky.</q><em>— Orion rises over every continent</em>`, 9000); } });
-  if (QS4.get('demo') !== '0' && ['view', 'wall'].includes(TYPE4)) setInterval(() => { if (performance.now() - lastArrival > 30000 && !switching && !S.plane) demoVisitor(); }, 5000);
+  if (QS4.get('demo') !== '0' && ['view', 'wall'].includes(TYPE4)) setInterval(() => { if (performance.now() - lastArrival > 30000 && !switching && !S.plane && performance.now() - pqT > 10000) demoVisitor(); }, 5000);
 }
 /* ============ start ============ */
 if (!FLOOR_MODE) {
