@@ -71,7 +71,7 @@ After building, visitors can:
 - **Walk the roads** from their door to every festival and home
 - **Look around** from the top, the side, street level, or ride along with someone walking
 - **Visit homes** and read other people's kind words
-- **Festival tour** of every festival on the planet
+- **Festival tour** of every festival on the planet, plus a **Rave** (neon laser tunnel, DJ, sweeping lasers) and an **Open-air concert** (band, spotlights, crowd) for anyone who'd rather dance than celebrate a festival
 - **Same sky**: look up at the constellations everyone shares
 - **Take a postcard home**: a QR code made for that one postcard opens it on their phone
 
