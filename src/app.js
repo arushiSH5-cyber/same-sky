@@ -651,6 +651,9 @@ function musicBox() { if (window.SAMESKY_SFX && window.SAMESKY_SFX.music) return
 // the first touch, click or key on any screen starts the music (browsers only allow sound after one)
 let soundUser = false; // set when someone switches sound off themselves
 ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => { if (/[?&]sound=0/.test(location.search) || soundUser) return; if (!soundOn) setSound(true); else if (AC && AC.state !== 'running') { AC.resume(); startMusic(); } }, { capture: true, passive: true }));
+// background music always: try to start the moment the page opens (works when the browser allows sound without a tap,
+// e.g. Chrome started with --autoplay-policy=no-user-gesture-required); otherwise the first tap anywhere starts it
+if (!/[?&]sound=0/.test(location.search)) { try { setSound(true); } catch (_) {} }
 window.__snd = () => ({ on: soundOn, state: AC && AC.state, music: !!musicSrc, sfx: Object.keys(SFX).filter(k => SFX[k]) });
 function setSound(on) { soundOn = on; if (on) { audioInit(); AC.resume(); sfxLoad(); startMusic(); musicBox(); master.gain.setTargetAtTime(.8, AC.currentTime, .5); } else if (master) master.gain.setTargetAtTime(0, AC.currentTime, .3); const sb = $('#bSound'); if (sb) sb.textContent = '♪ Sound: ' + (on ? 'on' : 'off'); }
 function chime(hue) { if (!soundOn || !AC) return; const base = [523.25, 587.33, 659.25, 783.99, 880][Math.floor(((hue % 360) + 360) % 360 / 72) % 5]; const t = AC.currentTime;[1, 1.5, 2, 3].forEach((m, i) => { const o = AC.createOscillator(); o.frequency.value = base * m; const g = AC.createGain(); g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.12 / (i + 1), t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .09 + 2.8); o.connect(g); g.connect(AC.destination); o.start(t + i * .09); o.stop(t + 3.2); }); }

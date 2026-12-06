@@ -40,3 +40,18 @@ At the end each visitor gets a postcard with its own QR code; every card gets a 
 ## Backup link (online)
 The online version (Cloudflare Pages; the link is in your private notes, not in this repo) syncs between computers through the relay (needs internet). Same screen URLs: nothing, `?type=view`, `?type=river`, `?type=table`.
 Add `&room=show2` (any new name) to every screen for a fresh, empty planet. All screens must use the same room.
+
+## Background music on from the start
+
+Browsers block sound until someone taps. To have the music playing from the moment a screen opens, start each
+screen with the launcher (on a Mac with Chrome):
+
+```bash
+./screen.sh wall      # projector wall
+./screen.sh river     # LED pool 1
+./screen.sh table     # LED pool 2
+./screen.sh kiosk     # touch kiosk
+```
+
+Add the laptop server address as a second argument to use it instead of the online site, e.g. `./screen.sh wall http://<laptop-ip>:8780/`.
+Press Cmd+Q to leave full screen. In any other browser, one tap on the screen starts the music.
