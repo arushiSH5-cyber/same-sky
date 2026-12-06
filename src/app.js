@@ -2045,8 +2045,16 @@ function startFloor(kind) {
   document.body.classList.add('floor');
   document.body.insertAdjacentHTML('beforeend', `<div id="floorbox"></div>`);
   const box = $('#floorbox');
-  if (kind === 'table' || kind === 'pool1') { const T = mountTable(box); bus.on(m => { if (m.type === 'dish') T.add(m.dish); }); }
-  else { const Rv = mountRiver(box); bus.on(m => { if (m.type === 'lantern') Rv.add({ q: m.q, hue: m.hue }, true); }); }
+  // every new home brings its food to the table and its kind word to the river; a floor that joins late gets the saved ones
+  const seenF = new Set(loadAdded().map(o => o.id));
+  if (kind === 'table' || kind === 'pool1') { const T = mountTable(box);
+    bus.on(m => { if (m.type === 'dish') T.add(m.dish);
+      if (m.type === 'add' && m.o && m.o.dish && !seenF.has(m.o.id)) { seenF.add(m.o.id); T.add(m.o.dish); window.__floorGot = (window.__floorGot || 0) + 1; }
+      if (m.type === 'sync') m.homes.forEach(o => { if (o && o.dish && !seenF.has(o.id)) { seenF.add(o.id); T.add(o.dish); } }); }); }
+  else { const Rv = mountRiver(box);
+    bus.on(m => { if (m.type === 'lantern' && !seenF.has('L' + m.id)) { seenF.add('L' + m.id); if (!seenF.has(m.id)) Rv.add({ q: m.q, hue: m.hue }, true); }
+      if (m.type === 'add' && m.o && m.o.q && !seenF.has(m.o.id)) { seenF.add(m.o.id); seenF.add('L' + m.o.id); Rv.add({ q: m.o.q, hue: m.o.hue }, true); window.__floorGot = (window.__floorGot || 0) + 1; }
+      if (m.type === 'sync') m.homes.slice(-14).forEach(o => { if (o && o.q && !seenF.has(o.id)) { seenF.add(o.id); Rv.add({ q: o.q, hue: o.hue }); } }); }); }
 }
 
 
