@@ -646,7 +646,7 @@ function audioInit() { if (AC) return; AC = new (window.AudioContext || window.w
 let mbT = null, mbLast = -1;
 const SFX = {}; let musicSrc = null;
 function sfxLoad() { const all = window.SAMESKY_SFX || {}; for (const k in all) { if (SFX[k] !== undefined) continue; SFX[k] = null; const b = Uint8Array.from(atob(all[k]), c => c.charCodeAt(0)).buffer; AC.decodeAudioData(b).then(d => { SFX[k] = d; if (k === 'music') startMusic(); }).catch(() => {}); } }
-function sfx(k, vol = .8) { if (!soundOn || !AC || !SFX[k]) return false; const s = AC.createBufferSource(); s.buffer = SFX[k]; const g = AC.createGain(); g.gain.value = vol; s.connect(g); g.connect(AC.destination); s.start(); return true; }
+function sfx(k, vol = .8) { if (!soundOn || !AC || !SFX[k]) return false; const N = window.__sfxN || (window.__sfxN = {}); N[k] = (N[k] || 0) + 1; const s = AC.createBufferSource(); s.buffer = SFX[k]; const g = AC.createGain(); g.gain.value = vol; s.connect(g); g.connect(AC.destination); s.start(); return true; }
 function startMusic() { if (musicSrc || !SFX.music || !soundOn) return; musicSrc = AC.createBufferSource(); musicSrc.buffer = SFX.music; musicSrc.loop = true; const g = AC.createGain(); g.gain.value = IS_STATION ? .7 : 1; musicSrc.connect(g); g.connect(master); musicSrc.start(); }
 function musicBox() { return; if (mbT) return; const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
   mbT = setInterval(() => { if (!soundOn || !AC || Math.random() < .3) return; let i; do { i = Math.floor(Math.random() * scale.length); } while (i === mbLast); mbLast = i;
@@ -2065,7 +2065,7 @@ const bus = (() => {
     relay: !!RELAY,
     on: f => { hs.push(f); if (early.length) { const q = early; early = []; setTimeout(() => q.forEach(m => hs.forEach(h => h(m))), 0); } },
     send(m) { m.mid = Math.random().toString(36).slice(2) + Date.now(); remember(m.mid); try { bc && bc.postMessage(m); } catch (_) {} relay(m, null); try { localStorage.setItem('gt4-bus', JSON.stringify(m)); } catch (_) {}
-      if (RELAY && !wsSend(m) && !['walk', 'draft', 'look', 'world'].includes(m.type)) { out.push(m); if (out.length > 60) out.shift(); } }
+      if (RELAY && !wsSend(m) && !['walk', 'draft', 'look', 'world', 'tap'].includes(m.type)) { out.push(m); if (out.length > 60) out.shift(); } }
   };
 })();
 let MEM4 = [];
@@ -2213,4 +2213,14 @@ function youScreen() {   // test hook: where your house is on screen (centre and
 window.E2 = { PERF, setQuality, ROAD, WK, edgeDirs, youScreen, get LIFE() { return LIFE; }, get slotsAll() { return allSlots(); } };
 
 // every button tap on the kiosk makes a soft sound
-addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,.b,[role=button],.opt,.chip'); if (b && !b.disabled) sfx('tap', .6); }, true);
+let tapSentT = 0;
+addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,.b,[role=button],.opt,.chip'); if (!b || b.disabled) return; sfx('tap', .6);
+  if (IS_STATION && performance.now() - tapSentT > 120) { tapSentT = performance.now(); try { bus.send({ type: 'tap', big: b.id === 'nx' || b.classList.contains('red') }); } catch (_) {} } }, true);
+// the projector hears the kiosk: every touch, every change to the house, every move of the camera makes its sound on the wall too
+if (['view', 'wall'].includes(TYPE4)) { let lastD = ''; bus.on(m => {
+  if (m.type === 'tap') sfx('tap', m.big ? 1 : .8);
+  if (m.type === 'draft' && m.d) { const k = [m.d.cont, m.d.style, m.d.hue, m.d.light, m.d.pet, m.d.dish].join(); if (k !== lastD) { if (lastD && lastD.split(',')[0] === String(m.d.cont)) sfx('connect', .45); lastD = k; } }
+  if (m.type === 'draft' && !m.d) lastD = '';
+  if (m.type === 'look' && m.d) sfx('lantern', .35);
+  if (m.type === 'add' && m.o && !m.o.demo) sfx('sent', .8);
+}); }
