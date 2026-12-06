@@ -1027,7 +1027,7 @@ function pickCandidates() { candidates = WORLD_KEYS.filter(k => k !== curStyle).
 function pickWinner() { let best = candidates[0], bv = -1; for (const k of candidates) if (votes[k] > bv) { bv = votes[k]; best = k; } return best || WORLD_KEYS[(WORLD_KEYS.indexOf(curStyle) + 1) % WORLD_KEYS.length]; }
 function flowBusy() { return !!WALLGHOST || (S.mode === 'walk' || S.mode === 'view' || S.mode === 'inside') || S.speaking || !!S.plane || S.finale || switching || S.auto || (cur >= 2 && cur <= 5); }
 function switchWorld(k, reason = 'manual') {
-  if (switching || !STYLES[k]) return; switching = true; if (reason !== 'remote') { try { bus.send({ type: 'world', w: k }); } catch (_) {} }
+  if (switching || !STYLES[k]) return; switching = true; if (reason !== 'remote') { try { bus.send({ type: 'world', v: 2, w: k }); } catch (_) {} }
   const go2 = shot => {
     const img = $('#xfade'), edge = $('#wipe');
     img.style.transition = 'none'; img.style.clipPath = 'inset(0 0 0 0)'; img.style.opacity = shot ? 1 : 0; if (shot) img.src = shot;
@@ -2193,7 +2193,7 @@ function v4boot() {
   if (['view', 'wall'].includes(TYPE4)) { document.body.classList.add('wallonly', 'v4wall'); setTimeout(resize, 50); startWallBuild(); wallWalkers(); }
   else startStation();
   if (!IS_STATION) bus.on(m => {
-    if (m.type === 'world' && STYLES[m.w] && m.w !== curStyle) switchWorld(m.w, 'remote');
+    if (m.type === 'world' && m.v === 2 && STYLES[m.w] && m.w !== curStyle) switchWorld(m.w, 'remote');
     if (m.type === 'pq' && m.q) { pqTarget.fromArray(m.q); pqT = performance.now(); }
     if (m.type === 'look') { if (performance.now() - lastArrival < 9000) return;
       if (m.you && WALLGHOST) { focusOn(WALLGHOST); return; }
@@ -2201,8 +2201,8 @@ function v4boot() {
       const v = V3().fromArray(m.d); let best = null, ba = 9; S.homes.forEach(h => { if (!h.slot || !h.slot.d) return; const a = h.slot.d.angleTo(v); if (a < ba) { ba = a; best = h; } });
       if (best && ba < .4) { focusOn(best); if (best.human && best.lit > .5 && best.q) showTag(best, 6000); } }
   });
-  else { bus.on(m => { if (m.type === 'world' && STYLES[m.w] && m.w !== curStyle) switchWorld(m.w, 'remote'); }); setTimeout(() => { try { bus.send({ type: 'hello' }); } catch (_) {} }, 1200); }
-  if (!IS_STATION) bus.on(m => { if (m.type === 'hello') { try { bus.send({ type: 'world', w: curStyle }); } catch (_) {} } });
+  else { bus.on(m => { if (m.type === 'world' && m.v === 2 && STYLES[m.w] && m.w !== curStyle) switchWorld(m.w, 'remote'); }); setTimeout(() => { try { bus.send({ type: 'hello' }); } catch (_) {} }, 1200); }
+  if (!IS_STATION) bus.on(m => { if (m.type === 'hello') { try { bus.send({ type: 'world', v: 2, w: curStyle }); } catch (_) {} } });
   bus.on(m => { if (m.type === 'sync' && !FLOOR_MODE) { let n = 0; m.homes.forEach(o => { if (o && o.id && !S.homes.some(h => h.gid === o.id)) { const h = homeFrom(o, true); if (h) { S.words += h.words; n++; } } }); if (n) S.shownWords = S.words; } if (m.type === 'add' && m.o && !S.homes.some(h => h.gid === m.o.id)) arriveOn(m.o); if (m.type === 'sky' && !IS_STATION) { showConstellation(); caption(`<small>Look up</small><q>Different homes. Same sky.</q><em>— Orion rises over every continent</em>`, 9000); } });
   if (QS4.get('demo') !== '0' && ['view', 'wall'].includes(TYPE4)) setInterval(() => { if (performance.now() - lastArrival > 30000 && !switching && !S.plane) demoVisitor(); }, 5000);
 }
