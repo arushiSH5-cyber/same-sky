@@ -10,7 +10,7 @@ Team **Nodes Before Bros**.
 Same Sky is one tiny shared planet. The AI builds the houses; only people can turn the lights on.
 A visitor walks up to the touch kiosk, picks where they're from, a house, its colour, festival lights, a pet and a food
 to share, and leaves one kind word for the world. Their home lands on the planet on the big wall with a beam of light,
-their word floats across one floor pool, and their dish lands on the shared dinner table on the other.
+their word is written live onto a lantern on one floor pool, and their pet runs into the Pet Park on the other.
 Then they explore everyone else's homes, walk the roads to the festivals, and leave with a postcard of their home on their phone.
 
 Every light on the planet was switched on by a person. The AI never writes the words on screen.
@@ -24,7 +24,7 @@ Open each link on its own screen. They sync live.
 | Touch kiosk (controller) | https://same-sky-relay.pages.dev/ |
 | Projector wall | https://same-sky-relay.pages.dev/?type=view |
 | LED pool 1 · Lantern River | https://same-sky-relay.pages.dev/?type=river |
-| LED pool 2 · Dinner Table | https://same-sky-relay.pages.dev/?type=table |
+| LED pool 2 · Pet Park | https://same-sky-relay.pages.dev/?type=table |
 
 To try it on one computer, open the controller in one window and the wall in another, then build a home.
 Add `&room=yourname` to every link for a private, empty planet.
@@ -38,9 +38,9 @@ and they stay in sync live.
 
 | Screen | Setting | Size | What it shows |
 |---|---|---|---|
-| Projector wall | `?type=view` | 8,640 × 2,160 · 4:1 | The shared planet. Shows each home while it is being built, then its beam of light as it lands, its kind word, and the two homes it connects to |
-| LED pool 1 | `?type=river` | 1,600 × 1,600 · 1:1 | Lantern River: every kind word floats by as a lantern among lily pads |
-| LED pool 2 | `?type=table` | 1,600 × 1,600 · 1:1 | Everyone's Dinner Table: every visitor's dish joins the round table |
+| Projector wall | `?type=view` | 8,640 × 2,160 · 4:1 | The shared planet. Follows the kiosk live: the same world, the same view, and the visitor's house appearing on the planet as they tap, then its beam of light as it lands and the two homes it connects to |
+| LED pool 1 | `?type=river` | 1,600 × 1,600 · 1:1 | Lantern River: the kind word appears on a lantern while the visitor types it, then floats down the river with everyone else's |
+| LED pool 2 | `?type=table` | 1,600 × 1,600 · 1:1 | Pet Park: every visitor's pet runs in and plays with the others; pets that meet say hello |
 | Touch kiosk | no setting | any landscape screen | The controller, where visitors build and explore |
 | Second kiosk (optional) | no setting | any landscape screen | The same controller page, for exploring while someone else builds |
 | Visitor's phone | QR at the end | phone | Their own take-home postcard |
@@ -61,11 +61,11 @@ While they build, the wall shows the home taking shape:
 
 ![The wall while a home is being built](docs/img/wall-building.jpg)
 
-And the two floor pools get their word and their dish:
+And the two floor pools get their word and their pet:
 
-| Lantern River (pool 1) | Dinner Table (pool 2) |
+| Lantern River (pool 1) | Pet Park (pool 2) |
 |---|---|
-| ![Kind words floating as lanterns](docs/img/pool-river.jpg) | ![Everyone's dinner table](docs/img/pool-table.jpg) |
+| ![Kind words floating as lanterns](docs/img/pool-river.jpg) | ![Everyone's pets playing in the park](docs/img/pool-table.jpg) |
 
 After building, visitors can:
 - **Walk the roads** from their door to every festival and home

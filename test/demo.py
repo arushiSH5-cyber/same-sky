@@ -23,18 +23,28 @@ async def main():
         for pg in (st, wall, riv, tbl):
             await pg.wait_for_function("document.documentElement.dataset.relay==='on'")
         print('1. all 4 screens connected: PASS')
-        plates0 = await tbl.evaluate("document.querySelectorAll('.plate').length")
+        # the wall follows the kiosk's world
+        wk = await st.evaluate("[...document.querySelectorAll('#worldbar button')].map(b=>b.dataset.w).find(k=>k!==E.curStyle)")
+        await st.click(f'#worldbar button[data-w="{wk}"]'); await wall.wait_for_timeout(4000)
+        r_world = await wall.evaluate('E.curStyle') == wk
+        print('1b. wall switches world with the kiosk:', 'PASS' if r_world else 'FAIL'); ok &= r_world
         await st.click('#go'); await st.click('.ct[data-k="AF"]'); await st.wait_for_timeout(2500)
-        await st.click('#nx'); await st.click('#hs .opt >> nth=4'); await st.click('.sw button >> nth=3')
+        await st.click('#nx'); await st.click('#hs .opt >> nth=4'); await st.click('.sw button >> nth=3'); await wall.wait_for_timeout(1500)
+        g = await wall.evaluate('E.ghost'); ks = await st.evaluate('E.S.you.style')
+        r_ghost = bool(g) and g['cont'] == 'AF' and g['style'] == ks
+        sd = await st.evaluate('E.S.you.slot.d.toArray()'); wd = await wall.evaluate('E.focusDir')
+        r_cam = bool(wd) and sum((a-b)**2 for a, b in zip(sd, wd)) < .05
+        print('1c. house being built shows on the wall planet, same style:', 'PASS' if r_ghost else 'FAIL', g)
+        print('1d. wall camera on the same spot as the kiosk:', 'PASS' if r_cam else 'FAIL'); ok &= r_ghost and r_cam
         await st.click('#nx'); await st.click('#lt .opt >> nth=3'); await st.click('#pt .opt >> nth=2'); await st.click('#ds .opt >> nth=5')
-        await st.click('#nx'); await st.fill('#tx', 'There is always room for one more.'); await st.evaluate("()=>document.querySelector('#tx').oninput()")
+        await st.click('#nx'); await st.fill('#tx', 'There is always room for one more.'); await st.evaluate("()=>document.querySelector('#tx').oninput()"); await riv.wait_for_timeout(1500); await riv.screenshot(path='test/shots/demo_river_typing.png')
         await st.click('#nx'); await st.wait_for_timeout(1500); gid = await st.evaluate('()=>E.S.you&&E.S.you.gid')
         await wall.wait_for_timeout(5000)
         r_wall = gid in await wall.evaluate("()=>E.S.homes.filter(h=>h.gid).map(h=>h.gid)")
         r_riv = (await riv.evaluate("window.__floorGot||0")) >= 1
         r_tbl = (await tbl.evaluate("window.__floorGot||0")) >= 1
         print('2. new home on the wall:', 'PASS' if r_wall else 'FAIL'); print('3. kind word on the river floor:', 'PASS' if r_riv else 'FAIL')
-        print('4. food on the table floor:', 'PASS' if r_tbl else 'FAIL', f'(plates {plates0} → {await tbl.evaluate("document.querySelectorAll(\'.plate\').length")})')
+        print('4. pet joins the Pet Park floor:', 'PASS' if r_tbl else 'FAIL')
         ok &= r_wall and r_riv and r_tbl
         for pg in (wall, riv, tbl): await pg.screenshot(path=f'test/shots/demo_{names[id(pg)]}.png')
         await st.wait_for_timeout(3000); await st.click('#tk4')
